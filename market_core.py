@@ -1,0 +1,115 @@
+"""Reliable parsing and matching for visible LIFESTEALPVP market tooltips.
+
+This module deliberately parses one listing tooltip at a time. Never feed an
+entire desktop OCR dump to match_listings(): doing so can associate unrelated
+prices with unrelated item names.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from statistics import median
+import re
+from typing import Iterable
+
+
+_NUMBER = r"(?:\d+(?:[.,]\d+)?)"
+_PRICE_RE = re.compile(r"(?i)(\$\s*)?(" + _NUMBER + r")\s*([kmb])?")
+_ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "x": 10}
+
+
+def parse_number(value: str) -> float | None:
+    """Parse 1.1k / 1,1k / 1100 into a numeric amount."""
+    match = _PRICE_RE.search(value.replace(" ", ""))
+    if not match:
+        return None
+    number = float(match.group(2).replace(",", "."))
+    suffix = (match.group(3) or "").lower()
+    return number * {"": 1, "k": 1_000, "m": 1_000_000, "b": 1_000_000_000}[suffix]
+
+
+def normalize_enchant(value: str) -> str:
+    value = re.sub(r"\s+", " ", value.strip())
+    match = re.match(r"^(.*?)(?:\s+)([IVX]+|\d+)$", value, re.I)
+    if not match:
+        return value.casefold()
+    name, level = match.groups()
+    numeric = _ROMAN.get(level.casefold(), int(level) if level.isdigit() else None)
+    return f"{name.casefold()}:{numeric}" if numeric is not None else value.casefold()
+
+
+@dataclass
+class Listing:
+    item: str = ""
+    price: float | None = None
+    seller: str = ""
+    expires: str = ""
+    repairs: int | None = None
+    enchants: list[str] = field(default_factory=list)
+    stats: list[str] = field(default_factory=list)
+    raw_text: str = ""
+
+
+def parse_tooltip(text: str) -> Listing:
+    """Parse a single OCR text block containing one hovered market listing."""
+    lines = [re.sub(r"\s+", " ", x).strip(" •|") for x in text.splitlines()]
+    lines = [x for x in lines if x]
+    result = Listing(raw_text=text)
+    ignored = ("kliknij", "click", "wygasa", "expires", "sprzedawca", "seller",
+               "cena", "price", "napraw", "repair", "atak", "attack", "szybkość")
+    for line in lines:
+        low = line.casefold()
+        if not result.item and not any(word in low for word in ignored):
+            result.item = line
+            continue
+        if re.search(r"(?i)^(?:cena|price)\s*:", line):
+            result.price = parse_number(line.split(":", 1)[1])
+        elif re.search(r"(?i)^(?:sprzedawca|seller)\s*:", line):
+            result.seller = line.split(":", 1)[1].strip()
+        elif re.search(r"(?i)^(?:wygasa za|expires in)\s*:", line):
+            result.expires = line.split(":", 1)[1].strip()
+        elif re.search(r"(?i)^(?:naprawy|repairs)\s*:", line):
+            found = re.search(r"\d+", line)
+            result.repairs = int(found.group()) if found else None
+        elif re.search(r"(?i)^(?:obrażenia|obrazenia|szybkość ataku|szybkosc ataku|attack damage|attack speed)", line):
+            result.stats.append(line)
+        elif re.search(r"(?i)^(sharpness|mending|unbreaking|efficiency|fortune|protection|fire protection|projectile protection|blast protection|thorns|feather falling|looting|sweeping edge|power|punch|flame|infinity|silk touch|aqua affinity|respiration|depth strider|soul speed|swift sneak|knockback|fire aspect|bane of arthropods|smite|curse of)", line):
+            result.enchants.append(line)
+    return result
+
+
+def matches_rule(listing: Listing, rule: dict) -> bool:
+    if not listing.item or listing.price is None:
+        return False
+    if rule.get("item") and rule["item"].casefold() not in listing.item.casefold():
+        return False
+    if listing.price > float(rule.get("limit", float("inf"))):
+        return False
+    wanted = [normalize_enchant(x) for x in rule.get("enchants", [])]
+    actual = [normalize_enchant(x) for x in listing.enchants]
+    if any(x not in actual for x in wanted):
+        return False
+    min_repairs = rule.get("min_repairs")
+    max_repairs = rule.get("max_repairs")
+    if min_repairs is not None and (listing.repairs is None or listing.repairs < int(min_repairs)):
+        return False
+    if max_repairs is not None and (listing.repairs is None or listing.repairs > int(max_repairs)):
+        return False
+    return True
+
+
+def comparable_key(listing: Listing) -> tuple:
+    return (listing.item.casefold(), tuple(sorted(normalize_enchant(x) for x in listing.enchants)),
+            listing.repairs)
+
+
+def price_summary(listings: Iterable[Listing]) -> dict:
+    """Median and spread for listings with the same item/enchant/repair signature."""
+    groups: dict[tuple, list[float]] = {}
+    for item in listings:
+        if item.price is not None and item.item:
+            groups.setdefault(comparable_key(item), []).append(item.price)
+    return {
+        key: {"count": len(values), "median": median(values),
+              "minimum": min(values), "maximum": max(values)}
+        for key, values in groups.items()
+    }
