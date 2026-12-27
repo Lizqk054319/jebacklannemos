@@ -6,7 +6,7 @@ Windows desktop watcher for Roblox LIFESTEALPVP.
 - Dark purple Windows desktop interface.
 - Item watchlist with individual maximum prices.
 - Screen capture and OCR scanning, configurable interval, alerts and history.
-- Dashboard counters and OCR test.
+- Live tooltip OCR test, selectable screen-region calibration, filters for enchantments and repair count, alerts and history.
 - Settings saved under %APPDATA%\\KosaAutoMarket.
 
 ## Market layout recorded from supplied screenshots
@@ -18,7 +18,7 @@ Windows desktop watcher for Roblox LIFESTEALPVP.
 - Sort modes: Najnowsze, Najstarsze, Najtańsze, Najdroższe.
 
 ## Known limitation
-The screenshots show the listing grid and sort selector, but not a selected listing's detail/price panel. OCR can read visible text and prices, but cannot reliably identify item icons or associate a price with an icon when the game shows no readable item name/price. This build is read-only: it does not automate clicks or purchases, inject into Roblox, inspect game memory, or bypass protections. Exact item-icon recognition and market-specific price parsing need screenshots of listing details.
+The application reads only one user-selected tooltip rectangle. Keep the tooltip for one listing inside that rectangle while scanning. If the game displays the price or item name differently from the parser's expected labels, OCR may not recognize it; use Test Region OCR to inspect the raw result. This build is read-only: it does not automate clicks or purchases, inject into Roblox, inspect game memory, or bypass protections.
 
 ## Install (Windows 10/11)
 1. Install Python 3.11+ and enable Add Python to PATH.
@@ -38,7 +38,7 @@ Manual: `python -m pip install -r requirements.txt`, then `python main.py`.
 - comparable-price summaries grouped by item, enchantments and repair count (median, min/max and sample count).
 - `market_capture.py` captures and OCR-reads only a user-calibrated tooltip rectangle; `market_capture.example.json` documents the config shape.
 
-Important: the parser must receive OCR text from one calibrated tooltip region, not a full-screen OCR dump. The current desktop UI has not yet been wired to this parser, and the game-specific OCR layout still needs calibration against a live listing. No purchase automation is enabled.
+The main desktop UI is now wired to the parser and capture module. On first launch: open the market in Roblox, hover one listing so its full tooltip is visible, open Settings → Choose Tooltip Region, drag around that tooltip, add a filter, then use Test Region OCR. Start scanning only after the test recognizes the tooltip. The application does not yet navigate market pages or buy listings; those require reliable UI calibration and separate end-to-end testing.
 
 ### Run parser tests
 
