@@ -277,7 +277,7 @@ class App(QMainWindow):
         self.stop_scanning()
         self.hide()
         QMessageBox.information(
-            self, "Kalibracja tooltipa",
+            None, "Kalibracja tooltipa",
             "Po zamknięciu tego okna przeciągnij myszą prostokąt obejmujący CAŁY tooltip jednej oferty w Robloxie. "
             "Nie zaznaczaj całego rynku. Naciśnij Esc, aby anulować."
         )
