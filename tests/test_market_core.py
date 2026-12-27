@@ -1,0 +1,51 @@
+import unittest
+from market_core import Listing, parse_number, parse_tooltip, matches_rule, price_summary
+
+
+class MarketCoreTests(unittest.TestCase):
+    def test_compact_prices(self):
+        self.assertEqual(parse_number("1.1k"), 1100)
+        self.assertEqual(parse_number("1,1k"), 1100)
+        self.assertEqual(parse_number("$250"), 250)
+
+    def test_tooltip_fields(self):
+        listing = parse_tooltip("""Diamond Helmet
+Protection IV
+Mending
+Naprawy: 2
+Cena: 1.1k
+Sprzedawca: oskarek_67XD
+Wygasa za: 23h 34m""")
+        self.assertEqual(listing.item, "Diamond Helmet")
+        self.assertEqual(listing.price, 1100)
+        self.assertEqual(listing.repairs, 2)
+        self.assertEqual(listing.seller, "oskarek_67XD")
+        self.assertEqual(listing.expires, "23h 34m")
+        self.assertEqual(len(listing.enchants), 2)
+
+    def test_filter_checks_enchants_and_repairs(self):
+        listing = parse_tooltip("""Diamond Helmet
+Protection IV
+Mending
+Naprawy: 2
+Cena: 1.1k""")
+        rule = {"item": "diamond helmet", "limit": 1200,
+                "enchants": ["Protection 4", "Mending"],
+                "min_repairs": 1, "max_repairs": 3}
+        self.assertTrue(matches_rule(listing, rule))
+        rule["enchants"] = ["Sharpness I"]
+        self.assertFalse(matches_rule(listing, rule))
+
+    def test_price_summary_uses_comparable_items(self):
+        a = Listing(item="Sword", price=100, enchants=["Sharpness I"], repairs=0)
+        b = Listing(item="Sword", price=200, enchants=["Sharpness 1"], repairs=0)
+        c = Listing(item="Sword", price=900, enchants=["Sharpness V"], repairs=0)
+        result = price_summary([a, b, c])
+        self.assertEqual(len(result), 2)
+        group = next(v for k, v in result.items() if "sharpness:1" in k[1])
+        self.assertEqual(group["median"], 150)
+        self.assertEqual(group["count"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
