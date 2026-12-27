@@ -15,6 +15,11 @@ from PySide6.QtWidgets import (
 from market_core import parse_tooltip, matches_rule, price_summary, normalize_enchant
 from market_capture import ScreenRegion, read_region, save_region, load_region
 
+BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+BUNDLED_TESSERACT = BUNDLE_DIR / "Tesseract-OCR" / "tesseract.exe"
+if BUNDLED_TESSERACT.exists():
+    pytesseract.pytesseract.tesseract_cmd = str(BUNDLED_TESSERACT)
+
 DATA = Path.home() / "AppData" / "Roaming" / "KosaAutoMarket"
 DATA.mkdir(parents=True, exist_ok=True)
 CFG, HIST = DATA / "settings.json", DATA / "history.json"
