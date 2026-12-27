@@ -13,9 +13,13 @@ def load(path,default):
     try: return json.loads(path.read_text(encoding='utf-8'))
     except Exception: return default
 def prices(text):
+    # Only accept explicitly marked currency values. Plain numbers such as page 1/525
+    # or stack counts must never be treated as prices.
     out=[]
-    for x in re.findall(r'(?<!\w)([0-9]{1,3}(?:[, .][0-9]{3})*(?:[.,][0-9]{1,2})?)(?:\s*\$)?',text):
-        try: out.append(float(x.replace(' ','').replace(',','.')))
+    pattern=r'\\$\\s*([0-9]+(?:[.,][0-9]{1,2})?)|([0-9]+(?:[.,][0-9]{1,2})?)\\s*\\$'
+    for match in re.finditer(pattern,text):
+        token=match.group(1) or match.group(2)
+        try: out.append(float(token.replace(',','.')))
         except ValueError: pass
     return out
 class App(QMainWindow):
