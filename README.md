@@ -38,7 +38,7 @@ Manual: `python -m pip install -r requirements.txt`, then `python main.py`.
 - comparable-price summaries grouped by item, enchantments and repair count (median, min/max and sample count).
 - `market_capture.py` captures and OCR-reads only a user-calibrated tooltip rectangle; `market_capture.example.json` documents the config shape.
 
-The main desktop UI is now wired to the parser and capture module. On first launch: open the market in Roblox, hover one listing so its full tooltip is visible, open Settings → Choose Tooltip Region, drag around that tooltip, add a filter, then use Test Region OCR. Start scanning only after the test recognizes the tooltip. The application does not yet navigate market pages or buy listings; those require reliable UI calibration and separate end-to-end testing.
+The main desktop UI is now wired to the parser and capture module. On first launch: open the market in Roblox, hover one listing so its full tooltip is visible, open Settings → Choose Tooltip Region, drag around that tooltip, add a filter, then use Test Region OCR. Start scanning only after the test recognizes the tooltip. The application does not yet navigate market pages or buy listings; those require reliable UI calibration and separate end-to-end testing. The Windows Actions build packages the Tesseract OCR runtime into the app bundle so the user does not need to install Python or Tesseract separately.
 
 ### Run parser tests
 
