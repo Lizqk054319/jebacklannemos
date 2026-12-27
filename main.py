@@ -14,7 +14,7 @@ def load(path,default):
     except Exception: return default
 def prices(text):
     out=[]
-    for x in re.findall(r'(?<!\\w)([0-9]{1,3}(?:[, .][0-9]{3})*(?:[.,][0-9]{1,2})?)(?:\\s*\\$)?',text):
+    for x in re.findall(r'(?<!\w)([0-9]{1,3}(?:[, .][0-9]{3})*(?:[.,][0-9]{1,2})?)(?:\s*\$)?',text):
         try: out.append(float(x.replace(' ','').replace(',','.')))
         except ValueError: pass
     return out
@@ -85,7 +85,7 @@ class App(QMainWindow):
             if self.reader is None: self.reader=mss.mss()
             mon=self.reader.monitors[1]; shot=self.reader.grab(mon); im=Image.frombytes('RGB',shot.size,shot.rgb); im=im.resize((im.width*2,im.height*2))
             text=pytesseract.image_to_string(im,lang='eng+pol',config='--psm 6'); self.scans+=1; self.info.setText('Odczyt {} • {} znaków • {}'.format(self.scans,len(text),time.strftime('%H:%M:%S')))
-            norm=re.sub(r'\\s+',' ',text).casefold()
+            norm=re.sub(r'\s+',' ',text).casefold()
             for r in self.rules:
                 if r.get('enabled',True) and r['item'].casefold() in norm:
                     for price in prices(text):
