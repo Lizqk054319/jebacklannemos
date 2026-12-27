@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QAbstractItemView, QCheckBox, QRubberBand
 )
 
-from market_core import parse_tooltip, matches_rule, price_summary
+from market_core import parse_tooltip, matches_rule, price_summary, normalize_enchant
 from market_capture import ScreenRegion, read_region, save_region, load_region
 
 DATA = Path.home() / "AppData" / "Roaming" / "KosaAutoMarket"
@@ -45,6 +45,13 @@ class RegionPicker(QWidget):
         self.show()
         self.raise_()
         self.activateWindow()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape:
+            self.close()
+            self.callback(None)
+        else:
+            super().keyPressEvent(event)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -276,12 +283,15 @@ class App(QMainWindow):
         self.picker.show()
 
     def on_region_selected(self, region):
-        self.region = region
-        save_region(CFG, region)
+        if region is not None:
+            self.region = region
+            save_region(CFG, region)
+            self.logline("Zapisano region tooltipa.")
+        else:
+            self.logline("Kalibracja anulowana.")
         self.update_region_label()
         self.show()
         self.activateWindow()
-        self.logline("Zapisano region tooltipa.")
 
     def clear_region(self):
         self.region = None
@@ -349,7 +359,7 @@ class App(QMainWindow):
         for entry in reversed(self.history[-500:]):
             listing = parse_tooltip(entry.get("raw_text", ""))
             key = (listing.item.casefold(), tuple(sorted(
-                __import__("market_core").normalize_enchant(x) for x in listing.enchants
+                normalize_enchant(x) for x in listing.enchants
             )), listing.repairs)
             summary = summaries.get(key)
             market = f"$ {summary['median']:,.2f} / {summary['count']}" if summary else "za mało danych"
