@@ -36,6 +36,7 @@ Manual: `python -m pip install -r requirements.txt`, then `python main.py`.
 - enchantment names/levels and repair count;
 - rule matching for item, maximum price, required enchantments and repair range;
 - comparable-price summaries grouped by item, enchantments and repair count (median, min/max and sample count).
+- `market_capture.py` captures and OCR-reads only a user-calibrated tooltip rectangle; `market_capture.example.json` documents the config shape.
 
 Important: the parser must receive OCR text from one calibrated tooltip region, not a full-screen OCR dump. The current desktop UI has not yet been wired to this parser, and the game-specific OCR layout still needs calibration against a live listing. No purchase automation is enabled.
 
