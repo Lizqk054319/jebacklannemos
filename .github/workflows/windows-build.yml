@@ -13,12 +13,31 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependencies
+      - name: Install Tesseract OCR
+        run: choco install tesseract --yes --no-progress
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pyinstaller
-      - name: Build desktop executable
-        run: python -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract main.py
+      - name: Build Windows executable with bundled OCR
+        shell: pwsh
+        run: |
+          $tess = "C:\Program Files\Tesseract-OCR"
+          if (!(Test-Path "$tess\tesseract.exe")) { throw "Tesseract installation not found at $tess" }
+          python -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract --add-data "$tess;Tesseract-OCR" main.py
+      - name: Include quick-start instructions
+        shell: pwsh
+        run: |
+          @"
+          KOSA AUTOMARKET
+          1. Extract the entire ZIP to a normal folder.
+          2. Run KosaAutoMarket.exe.
+          3. In Roblox open the market, hover one listing.
+          4. In app Settings calibrate the tooltip rectangle.
+          5. Add a filter, run Test Region OCR, then Start Scanning.
+          Keep Tesseract-OCR folder next to the executable's internal bundle; it is packaged into the app.
+          This build observes a calibrated tooltip only. It does not navigate pages or buy items.
+          "@ | Set-Content dist\KosaAutoMarket\START-HERE.txt
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
