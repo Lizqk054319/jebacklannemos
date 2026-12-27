@@ -73,6 +73,8 @@ class RegionPicker(QWidget):
                 rect.width(), rect.height()
             )
             self.callback(region)
+        else:
+            self.callback(None)
 
 
 class App(QMainWindow):
