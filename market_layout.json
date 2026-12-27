@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "reference_screenshot": {
+    "width": 537,
+    "height": 387,
+    "note": "Coordinates are normalized fractions derived from the supplied market screenshot; calibrate against the live Roblox window before enabling any UI interaction."
+  },
+  "market": {
+    "page_counter": {
+      "x": 0.76,
+      "y": 0.09
+    },
+    "grid": {
+      "columns": 9,
+      "visible_listing_rows": 4,
+      "first_cell_center": {
+        "x": 0.1,
+        "y": 0.22
+      },
+      "column_step": 0.11,
+      "row_step": 0.15
+    },
+    "controls": {
+      "previous_page": {
+        "x": 0.87,
+        "y": 0.92,
+        "description": "Redstone repeater-like control; previous page"
+      },
+      "next_page": {
+        "x": 0.65,
+        "y": 0.92,
+        "description": "Green slime-like control; next page"
+      },
+      "search": {
+        "x": 0.21,
+        "y": 0.92,
+        "description": "Magnifying glass"
+      },
+      "sort": {
+        "x": 0.95,
+        "y": 0.92,
+        "description": "Redstone repeater-like sort control"
+      }
+    }
+  },
+  "sort_modes": [
+    "Najnowsze",
+    "Najstarsze",
+    "Najtańsze",
+    "Najdroższe"
+  ],
+  "safety": {
+    "default_mode": "read_only",
+    "require_user_calibration": true,
+    "require_confirmation_before_purchase": true,
+    "never_bypass_game_protections": true
+  },
+  "limitations": [
+    "Reference coordinates are not guaranteed to match every resolution, UI scale, Roblox window size, or game update.",
+    "The provided screenshots do not show listing detail/price association; item-to-price matching must not be guessed."
+  ]
+}
