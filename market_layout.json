@@ -3,43 +3,31 @@
   "reference_screenshot": {
     "width": 537,
     "height": 387,
-    "note": "Coordinates are normalized fractions derived from the supplied market screenshot; calibrate against the live Roblox window before enabling any UI interaction."
+    "note": "Zapisano znaczenie kontrolek i układ 9 kolumn. Współrzędne celowo pominięto: z przyciętego obrazu nie można bezpiecznie wyliczyć pozycji kliknięć w oknie Roblox."
   },
   "market": {
     "page_counter": {
-      "x": 0.76,
-      "y": 0.09
+      "description": "Licznik aktualnej strony, np. 1/525."
     },
     "grid": {
       "columns": 9,
       "visible_listing_rows": 4,
-      "first_cell_center": {
-        "x": 0.1,
-        "y": 0.22
-      },
-      "column_step": 0.11,
-      "row_step": 0.15
+      "first_cell_center": null,
+      "column_step": null,
+      "row_step": null
     },
     "controls": {
       "previous_page": {
-        "x": 0.87,
-        "y": 0.92,
-        "description": "Redstone repeater-like control; previous page"
+        "description": "Czerwony przycisk cofania strony; pozycję należy skalibrować na żywym rynku."
       },
       "next_page": {
-        "x": 0.65,
-        "y": 0.92,
-        "description": "Green slime-like control; next page"
+        "description": "Zielony przycisk; następna strona."
       },
       "search": {
-        "x": 0.21,
-        "y": 0.92,
-        "description": "Magnifying glass"
+        "description": "Lupa; wyszukiwanie przedmiotów."
       },
       "sort": {
-        "x": 0.95,
-        "y": 0.92,
-        "description": "Redstone repeater-like sort control"
+        "description": "Przycisk wyglądający jak redstone repeater; wybór sortowania."
       }
     }
   },
@@ -56,7 +44,7 @@
     "never_bypass_game_protections": true
   },
   "limitations": [
-    "Reference coordinates are not guaranteed to match every resolution, UI scale, Roblox window size, or game update.",
-    "The provided screenshots do not show listing detail/price association; item-to-price matching must not be guessed."
+    "Pozycje kontrolek wymagają kalibracji w oknie Roblox i nie są zgadywane z przyciętego obrazu.",
+    "Dostarczone zrzuty nie pokazują panelu szczegółów oferty ani powiązania ceny z konkretnym przedmiotem."
   ]
 }
