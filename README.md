@@ -37,7 +37,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 1. Start Roblox and open the LIFESTEALPVP market NPC screen.
 2. Open Kosa AutoMarket → **Skaner rynku** and click **AUTOMATYCZNIE WYKRYJ RYNEK**.
 3. On first use, approve screen capture. The desktop image is processed locally.
-4. In Skaner rynku, click TESTUJ WYKRYWANIE. If the detector reports one pair, START ODŚWIEŻANIA asks for confirmation and cycles green → red. Stop immediately if the detected pair looks wrong. The listing scanner still needs the old manual grid setup.
+4. In Skaner rynku, set the manual 9×4 grid. For one-off page refresh, use TESTUJ WYKRYWANIE and START ODŚWIEŻANIA. For continuous monitoring, enable the checkbox that refreshes after each 9×4 scan; the app asks for confirmation, then repeats scan → green next-page → red previous-page. Stop if detected positions look wrong.
 
 ## Build and tests
 
