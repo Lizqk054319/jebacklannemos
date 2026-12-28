@@ -1,5 +1,5 @@
 import unittest
-from market_core import Listing, parse_number, parse_tooltip, matches_rule, price_summary
+from market_core import Listing, parse_number, parse_tooltip, matches_rule, price_summary, basic_matches_rule
 
 
 class MarketCoreTests(unittest.TestCase):
@@ -85,6 +85,21 @@ Cena: 1.1k""")
         named = Listing(item="Pickaxe", price=200, name_color="red")
         result = price_summary([normal, named])
         self.assertEqual(len(result), 2)
+
+    def test_basic_card_filter_applies_exact_name_and_color_before_hover(self):
+        rule = {"item": "Diamond Sword", "limit": 700, "exact_name": True,
+                "ignore_named": False, "name_color": "red"}
+        self.assertTrue(basic_matches_rule("Diamond Sword", 650, "red", rule))
+        self.assertFalse(basic_matches_rule("Diamond Sword of Fire", 650, "red", rule))
+        self.assertFalse(basic_matches_rule("Diamond Sword", 650, "blue", rule))
+        self.assertFalse(basic_matches_rule("Diamond Sword", 701, "red", rule))
+
+    def test_basic_card_filter_respects_default_custom_name_exclusion(self):
+        rule = {"item": "Pickaxe", "limit": 1000}
+        self.assertTrue(basic_matches_rule("Diamond Pickaxe", 500, "unknown", rule))
+        self.assertFalse(basic_matches_rule("Diamond Pickaxe", 500, "purple", rule))
+        self.assertFalse(basic_matches_rule("Diamond Pickaxe", None, "unknown", rule))
+        self.assertFalse(basic_matches_rule("Diamond Pickaxe", 500, "unknown", {**rule, "enabled": False}))
 
 
 if __name__ == "__main__":
