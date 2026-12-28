@@ -118,7 +118,7 @@ class App(QMainWindow):
     def style_table(self,t):
         t.setAlternatingRowColors(True); t.setSelectionBehavior(QTableWidget.SelectRows); t.setEditTriggers(QTableWidget.NoEditTriggers); t.verticalHeader().hide(); t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     def restore(self):
-        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True))
+        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7))
     def log(self,msg): self.logbox.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {msg}")
     def check_ocr(self):
         try:
@@ -198,7 +198,7 @@ class App(QMainWindow):
             txt=ocr_image(im); found=any(x in txt.casefold() for x in ["market","rynek","najnowsze","najtańsze","najdroższe","sort"]); self.log("Podgląd przechwycony. "+("OCR widzi tekst rynku." if found else "Nie potwierdzono tekstu rynku w OCR."))
         except Exception as e:QMessageBox.warning(self,"Podgląd",str(e))
     def save_all(self):
-        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"rules":self.rules})
+        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"rules":self.rules})
         if self.grid:self.cfg["market_grid"]=self.grid.as_dict()
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
