@@ -149,7 +149,7 @@ def read_visible_cards(
                     max(1, int(data["height"][i] / scale)),
                     int(data.get("block_num", [0] * len(data["text"]))[i]),
                     int(data.get("par_num", [0] * len(data["text"]))[i]),
-                    int(data.get("line_num", [0] * len(data["text"]))[i]))
+                    int(data.get("line_num", [0] * len(data["text"]))[i])))
 
             lines = _line_groups(words)
             line_texts = [" ".join(w.text for w in line).strip() for line in lines]
