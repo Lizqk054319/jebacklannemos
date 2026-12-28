@@ -11,6 +11,7 @@ from market_navigation import detect_navigation_buttons, detect_market_navigatio
 from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card
 from market_cards import read_visible_cards, page_signature, page_change_observed, page_return_observed
 from market_purchase import detect_purchase_dialog
+from market_inventory import analyse_inventory_screen
 from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
 from market_enchants import CONFIRMED_ENCHANTS
@@ -86,6 +87,7 @@ class App(QMainWindow):
         gridrow.addWidget(auto_grid); gridrow.addWidget(b); l.addLayout(gridrow)
         report_btn=QPushButton("ZAPISZ RAPORT DIAGNOSTYCZNY"); report_btn.clicked.connect(self.export_diagnostic_report); l.addWidget(report_btn)
         purchase_diag=QPushButton("DIAGNOSTYKA EKRANU POTWIERDZENIA ZAKUPU"); purchase_diag.clicked.connect(self.test_purchase_dialog); l.addWidget(purchase_diag)
+        inventory_diag=QPushButton("TESTUJ WERYFIKACJĘ ITEMU W EKWIPUNKU"); inventory_diag.clicked.connect(self.test_inventory_item); l.addWidget(inventory_diag)
         form=QFormLayout(); self.cols=QSpinBox(); self.cols.setRange(1,18); self.cols.setValue(9); self.rows=QSpinBox(); self.rows.setRange(1,12); self.rows.setValue(4); self.delay=QDoubleSpinBox(); self.delay.setRange(.4,4); self.delay.setValue(1.0); self.delay.setSuffix(" s")
         form.addRow("Kolumny",self.cols); form.addRow("Rzędy",self.rows); form.addRow("Czas odczytu tooltipa",self.delay); l.addLayout(form); v.addWidget(f)
         rc,rl=self.card(); rl.addWidget(QLabel("AUTOMATYCZNE ODŚWIEŻANIE STRON"))
@@ -286,6 +288,33 @@ class App(QMainWindow):
                 f"Potwierdź: {result.confirm.center}\nWróć: {result.back.center}\nPewność: {result.confidence:.0%}\n\nTo jest wyłącznie test rozpoznawania — nie wykonano zakupu.")
         except Exception as e:
             QMessageBox.warning(self, "Diagnostyka zakupu", str(e))
+
+    def test_inventory_item(self):
+        selected = self.rules_table.currentRow()
+        if 0 <= selected < len(self.rules):
+            expected = self.rules[selected].get("item", "").strip()
+        else:
+            expected = next((r.get("item", "").strip() for r in self.rules
+                             if r.get("enabled", True) and r.get("item")), "")
+        if not expected:
+            QMessageBox.warning(self, "Brak nazwy itemu",
+                "Dodaj filtr przedmiotu lub zaznacz jego wiersz w zakładce Filtry.")
+            return
+        if not self.ensure_screen_consent():
+            return
+        try:
+            image, _ = self._capture_game_desktop()
+            result = analyse_inventory_screen(image, expected)
+            if result.item_found:
+                self.log(f"Weryfikacja ekwipunku: wykryto {expected}.")
+                QMessageBox.information(self, "Item wykryty",
+                    f"Ekwipunek został rozpoznany i OCR odczytał nazwę: {expected}.")
+            else:
+                self.log("Weryfikacja ekwipunku niepotwierdzona: " + result.reason)
+                QMessageBox.warning(self, "Nie potwierdzono itemu",
+                    result.reason + "\\n\\nNie traktuję tego jako potwierdzenia zakupu.")
+        except Exception as e:
+            QMessageBox.warning(self, "Weryfikacja ekwipunku", str(e))
 
     def export_diagnostic_report(self):
         if not self.ensure_screen_consent():
