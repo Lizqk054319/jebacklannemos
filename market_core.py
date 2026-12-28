@@ -11,6 +11,8 @@ from statistics import median
 import re
 from typing import Iterable
 
+from market_enchants import find_enchant
+
 
 _NUMBER = r"(?:\d+(?:[.,]\d+)?)"
 _PRICE_RE = re.compile(r"(?i)(\$\s*)?(" + _NUMBER + r")\s*([kmb])?")
@@ -55,7 +57,7 @@ def parse_tooltip(text: str) -> Listing:
     lines = [x for x in lines if x]
     result = Listing(raw_text=text)
     ignored = ("kliknij", "click", "wygasa", "expires", "sprzedawca", "seller",
-               "cena", "price", "napraw", "repair", "atak", "attack", "szybkość")
+               "cena", "price", "napraw", "repair", "atak", "attack")
     for line in lines:
         low = line.casefold()
         if not result.item and not any(word in low for word in ignored):
@@ -72,6 +74,9 @@ def parse_tooltip(text: str) -> Listing:
         elif re.search(r"(?i)^(?:naprawy|repairs)\s*:", line):
             found = re.search(r"\d+", line)
             result.repairs = int(found.group()) if found else None
+        elif find_enchant(re.sub(r"\\s+(?:[IVX]+|\\d+)$", "", line)):
+            # LIFESTEALPVP custom books are Polish names, not vanilla enchantments.
+            result.enchants.append(line)
         elif re.search(r"(?i)^(?:obrażenia|obrazenia|szybkość ataku|szybkosc ataku|attack damage|attack speed)", line):
             result.stats.append(line)
         elif re.search(r"(?i)^(sharpness|mending|unbreaking|efficiency|fortune|protection|fire protection|projectile protection|blast protection|thorns|feather falling|looting|sweeping edge|power|punch|flame|infinity|silk touch|aqua affinity|respiration|depth strider|soul speed|swift sneak|knockback|fire aspect|bane of arthropods|smite|curse of)", line):
