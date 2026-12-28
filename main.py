@@ -8,7 +8,7 @@ from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
 from market_navigation import detect_navigation_buttons, detect_market_navigation
-from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule
+from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card
 from market_cards import read_visible_cards
 from market_purchase import detect_purchase_dialog
 from market_vision import diagnose_desktop, analyse_market_screen
@@ -499,17 +499,20 @@ class App(QMainWindow):
                 needs_details=any(r.get("enchants") or r.get("min_repairs") is not None or r.get("max_repairs") is not None for r in candidates)
                 listing=Listing(item=card.item, price=card.price, raw_text=card.raw_text, name_color=card.title_color)
                 if candidates and needs_details:
+                    # Do not let a failed or unrelated tooltip OCR fall back to
+                    # the card-only record for rules that require enchant/repair data.
+                    listing=None
                     x=self.grid.left+int((i%cols+.5)*self.grid.width/cols)
                     y=self.grid.top+int((i//cols+.5)*self.grid.height/self.rows.value())
                     pyautogui.moveTo(x,y,duration=.08)
                     time.sleep(max(.15,min(.8,self.delay.value()/2)))
                     tooltip=parse_tooltip(ocr_image(capture_tooltip_near(x,y)))
-                    if tooltip.item and tooltip.price is not None:
+                    if tooltip_matches_card(card.item, card.price, tooltip.item, tooltip.price):
                         tooltip.name_color=card.title_color
                         listing=tooltip
                     else:
-                        self.log(f"Karta {i+1}: kandydat pasuje ceną/nazwą, ale szczegóły tooltipa są nieczytelne — pominięto.")
-                if candidates and (not needs_details or (listing.item and listing.price is not None)):
+                        self.log(f"Karta {i+1}: tooltip nie pasuje do nazwy/ceny karty albo jest nieczytelny — pominięto.")
+                if candidates and listing is not None:
                     self.process_listing(listing)
             elif i==0 or (i+1)%9==0:
                 self.log(f"Karta {i+1}: OCR nie odczytał jednocześnie nazwy i ceny; bez hovera pominięto.")
