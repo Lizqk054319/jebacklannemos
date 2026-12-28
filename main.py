@@ -8,7 +8,8 @@ from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
 from market_navigation import detect_navigation_buttons
-from market_core import parse_tooltip,matches_rule
+from market_core import Listing,parse_tooltip,matches_rule
+from market_cards import read_visible_cards
 from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
 from market_enchants import CONFIRMED_ENCHANTS
@@ -54,7 +55,7 @@ class App(QMainWindow):
         super().__init__(); self.cfg=read(CFG,{}); self.rules=self.cfg.get("rules",[]); self.history=read(HIST,[]); self.buys=read(BUYS,[])
         try:self.grid=ScreenRegion.from_dict(self.cfg["market_grid"])
         except Exception:self.grid=None
-        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set()
+        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set(); self.card_results=None; self.card_origin=(0,0)
         self.setWindowTitle("Kosa AutoMarket"); self.resize(1240,820); self.setMinimumSize(1000,680)
         self.setStyleSheet(f"""QWidget{{background:{BG};color:{TEXT};font-family:Segoe UI}} QFrame#card{{background:{PANEL};border:1px solid #342642;border-radius:12px}} QPushButton{{background:#251b33;border:1px solid #49345f;border-radius:8px;padding:10px;color:white;font-weight:650}} QPushButton:hover{{border:1px solid {PURPLE}}} QPushButton#go{{background:{PURPLE};color:#160c20;border:0;font-weight:900}} QPushButton#stop{{background:#4b1f31;border:1px solid {RED}}} QLineEdit,QDoubleSpinBox,QSpinBox{{background:#100d17;border:1px solid #49345f;border-radius:7px;padding:8px;color:white}} QTabBar::tab{{background:#211a2d;padding:11px 18px}} QTabBar::tab:selected{{background:#49305f}} QTableWidget{{background:#100d17;gridline-color:#30253f}} QHeaderView::section{{background:#251b33;padding:8px}} QPlainTextEdit{{background:#100d17;border:1px solid #30253f;border-radius:7px}}""")
         self.build(); self.timer=QTimer(self); self.timer.timeout.connect(self.scan_step); self.refresh_timer=QTimer(self); self.refresh_timer.timeout.connect(self.refresh_page_step); self.refresh_running=False; self.overlay=Overlay(self); self.restore(); self.refresh_tables(); self.check_ocr(); self.grid_status()
@@ -70,12 +71,12 @@ class App(QMainWindow):
         self.stop=QPushButton("■ STOP"); self.stop.setObjectName("stop"); self.stop.clicked.connect(self.stop_scan); self.stop.setEnabled(False)
         snap=QPushButton("PODGLĄD EKRANU"); snap.clicked.connect(self.preview_screen)
         row.addWidget(self.start,3); row.addWidget(self.stop,1); row.addWidget(snap,1); v.addLayout(row)
-        self.progress=QLabel("Najpierw uruchom automatyczną diagnostykę ekranu. Uwaga: obecny odczyt ofert nadal wymaga ustawionej siatki."); self.progress.setStyleSheet(f"color:{MUTED}"); v.addWidget(self.progress)
+        self.progress=QLabel("Skaner najpierw odczytuje widoczne karty OCR bez poruszania kursorem. Tooltip jest sprawdzany tylko dla ofert pasujących do podstawowych filtrów i wymagających szczegółów."); self.progress.setStyleSheet(f"color:{MUTED}"); v.addWidget(self.progress)
         r=QHBoxLayout(); a,al=self.card(); al.addWidget(QLabel("PODGLĄD CAŁEGO EKRANU")); self.preview=QLabel("Kliknij PODGLĄD EKRANU."); self.preview.setAlignment(Qt.AlignCenter); self.preview.setMinimumSize(550,340); self.preview.setStyleSheet("background:#050409;border:1px dashed #49345f;border-radius:8px"); al.addWidget(self.preview,1)
         b,bl=self.card(); bl.addWidget(QLabel("DZIENNIK")); self.logbox=QPlainTextEdit(); self.logbox.setReadOnly(True); bl.addWidget(self.logbox,1); r.addWidget(a,3); r.addWidget(b,2); v.addLayout(r,1); self.tabs.addTab(p,"Dashboard")
     def make_scanner(self):
         p=QWidget(); v=QVBoxLayout(p); title=QLabel("SKANOWANIE WIDOCZNEJ STRONY RYNKU"); title.setStyleSheet("font-size:18px;font-weight:900"); v.addWidget(title)
-        info=QLabel("Automatyczna diagnostyka analizuje cały ekran bez zaznaczania obszaru. Sam odczyt tooltipów nadal korzysta ze starszej funkcji siatki — nie jest to jeszcze automatyczny skaner stron."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
+        info=QLabel("Po wykryciu siatki aplikacja odczytuje nazwy i ceny z widocznych kart OCR bez przesuwania kursora. Najechanie na ofertę następuje wyłącznie wtedy, gdy podstawowe filtry pasują, a trzeba zweryfikować enchanty lub naprawy."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
         diag=QPushButton("① AUTOMATYCZNIE WYKRYJ RYNEK"); diag.setObjectName("go"); diag.clicked.connect(self.diagnose_market); v.addWidget(diag)
         self.diag_status=QLabel("Diagnostyka nieuruchomiona."); self.diag_status.setWordWrap(True); v.addWidget(self.diag_status)
         f,l=self.card(); self.grid_label=QLabel(); l.addWidget(self.grid_label); gridrow=QHBoxLayout()
@@ -95,7 +96,7 @@ class App(QMainWindow):
         self.refresh_stop_btn=QPushButton("■ STOP"); self.refresh_stop_btn.setObjectName("stop"); self.refresh_stop_btn.setEnabled(False); self.refresh_stop_btn.clicked.connect(self.stop_page_refresh)
         rr.addWidget(self.detect_nav_btn); rr.addWidget(self.refresh_start_btn); rr.addWidget(self.refresh_stop_btn); rl.addLayout(rr)
         self.refresh_status=QLabel("Odświeżanie wyłączone."); self.refresh_status.setWordWrap(True); rl.addWidget(self.refresh_status); v.addWidget(rc)
-        note=QLabel("Skaner ofert nadal wymaga ręcznie zaznaczonej siatki 9 × 4 i odczytu tooltipów. Odświeżanie stron jest osobną funkcją. Automatyczny zakup pozostaje wyłączony."); note.setWordWrap(True); note.setStyleSheet("background:#21182c;border:1px solid #49345f;border-radius:9px;padding:12px"); v.addWidget(note); v.addStretch(); self.tabs.addTab(p,"Skaner rynku")
+        note=QLabel("OCR kart działa bez hovera dla nazwy i ceny. Tooltip jest używany selektywnie do szczegółów. Automatyczny zakup pozostaje wyłączony do czasu wdrożenia i walidacji bezpiecznego potwierdzenia."); note.setWordWrap(True); note.setStyleSheet("background:#21182c;border:1px solid #49345f;border-radius:9px;padding:12px"); v.addWidget(note); v.addStretch(); self.tabs.addTab(p,"Skaner rynku")
     def make_filters(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DODAJ FILTR"))
         row=QHBoxLayout(); self.item=QLineEdit(); self.item.setPlaceholderText("Np. Diamond Helmet"); self.limit=QDoubleSpinBox(); self.limit.setRange(0,999999999); self.limit.setValue(5000); self.limit.setPrefix("$ "); row.addWidget(self.item,3); row.addWidget(self.limit,1); l.addLayout(row)
@@ -382,7 +383,7 @@ class App(QMainWindow):
                 QMessageBox.warning(self,"Brak przycisków","Tryb ciągły wymaga jednoznacznego wykrycia czerwonego i zielonego przycisku. Niczego nie kliknięto."); return
             answer=QMessageBox.question(self,"Potwierdź tryb ciągły",f"Po każdym skanowaniu siatki program kliknie zielony przycisk {pair.next}, poczeka, ponownie wykryje kontrolki i kliknie czerwony {pair.previous}. Potem rozpocznie kolejny skan. Zakupy są wyłączone. Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
             if answer!=QMessageBox.Yes:return
-        self.running=True; self.index=0; self.scanned=0; self.scan_cycles=1; self.start.setEnabled(False); self.stop.setEnabled(True); self.status.setText("● SKANOWANIE"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold")
+        self.running=True; self.index=0; self.scanned=0; self.scan_cycles=1; self.card_results=None; self.start.setEnabled(False); self.stop.setEnabled(True); self.status.setText("● SKANOWANIE"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold")
         self.overlay.refresh(); self.overlay.show(); self.overlay.move(max(10,pyautogui.size().width-275),70); self.hide()
         self.move_to_slot(0)
         self.timer.start(max(500,int(self.delay.value()*1000)))
@@ -428,28 +429,64 @@ class App(QMainWindow):
         self.move_to_slot(0)
         self.timer.start(max(500,int(self.delay.value()*1000)))
 
+    def _prepare_card_scan(self):
+        image, offset = self._capture_game_desktop()
+        local = (self.grid.left-offset[0], self.grid.top-offset[1],
+                 self.grid.width, self.grid.height)
+        self.card_results = read_visible_cards(image, local, self.cols.value(), self.rows.value())
+        self.card_origin = offset
+        readable = sum(1 for card in self.card_results if card.item and card.price is not None)
+        self.log(f"OCR widocznych kart: {readable}/{len(self.card_results)} ofert ma rozpoznaną nazwę i cenę. Bez ruchu kursora.")
+    def _basic_candidate_rules(self, item, price):
+        name = (item or "").casefold()
+        return [r for r in self.rules if r.get("enabled", True)
+                and (not r.get("item") or r["item"].casefold() in name)
+                and price is not None and price <= float(r.get("limit", float("inf")))]
     def scan_step(self):
         if not self.running:return
         cols=self.cols.value(); total=cols*self.rows.value(); i=self.index
         if i>=total:
             self.timer.stop()
             if self.auto_refresh_scan.isChecked():
-                self.progress.setText(f"Cykl {self.scan_cycles}: skan {total} slotów zakończony. Odświeżam rynek…")
-                self.log(f"Cykl {self.scan_cycles}: zakończono skan strony; rozpoczynam odświeżenie.")
+                self.progress.setText(f"Cykl {self.scan_cycles}: OCR {total} kart zakończony. Odświeżam rynek…")
+                self.log(f"Cykl {self.scan_cycles}: zakończono odczyt widocznych kart; rozpoczynam odświeżenie.")
                 self._scan_refresh_next()
                 return
             self.running=False; self.start.setEnabled(True); self.stop.setEnabled(False); self.overlay.hide(); self.showNormal(); self.raise_(); self.activateWindow()
-            self.status.setText("● ZAKOŃCZONO"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold"); self.progress.setText(f"Zakończono: {self.scanned}/{total} slotów."); self.log("Skanowanie strony zakończone."); return
-        x=self.grid.left+int((i%cols+.5)*self.grid.width/cols)
-        y=self.grid.top+int((i//cols+.5)*self.grid.height/self.rows.value())
+            self.status.setText("● ZAKOŃCZONO"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold"); self.progress.setText(f"Zakończono: {self.scanned}/{total} kart."); self.log("Skanowanie strony zakończone."); return
         try:
-            txt=ocr_image(capture_tooltip_near(x,y)); item=parse_tooltip(txt); self.scanned+=1
-            self.progress.setText(f"Slot {i+1}/{total} • {item.item or 'tooltip nieczytelny'}")
-            if item.item and item.price is not None:self.process_listing(item)
-            elif i==0 or (i+1)%9==0:self.log(f"Slot {i+1}: OCR nie odczytał oferty. {' / '.join(txt.splitlines()[:3])[:150]}")
-        except Exception as e:self.log(f"Błąd slotu {i+1}: {e}")
+            if self.card_results is None:
+                self.progress.setText("Analizuję 36 widocznych kart OCR…")
+                self._prepare_card_scan()
+            card=self.card_results[i]
+            self.scanned+=1
+            self.progress.setText(f"Karta {i+1}/{total} • {card.item or 'brak nazwy'} • {card.price if card.price is not None else 'brak ceny'}")
+            if card.item and card.price is not None:
+                candidates=self._basic_candidate_rules(card.item, card.price)
+                needs_details=any(r.get("enchants") or r.get("min_repairs") is not None or r.get("max_repairs") is not None for r in candidates)
+                listing=Listing(item=card.item, price=card.price, raw_text=card.raw_text)
+                if candidates and needs_details:
+                    x=self.grid.left+int((i%cols+.5)*self.grid.width/cols)
+                    y=self.grid.top+int((i//cols+.5)*self.grid.height/self.rows.value())
+                    pyautogui.moveTo(x,y,duration=.08)
+                    time.sleep(max(.15,min(.8,self.delay.value()/2)))
+                    tooltip=parse_tooltip(ocr_image(capture_tooltip_near(x,y)))
+                    if tooltip.item and tooltip.price is not None:
+                        listing=tooltip
+                    else:
+                        self.log(f"Karta {i+1}: kandydat pasuje ceną/nazwą, ale szczegóły tooltipa są nieczytelne — pominięto.")
+                if candidates and (not needs_details or (listing.item and listing.price is not None)):
+                    self.process_listing(listing)
+            elif i==0 or (i+1)%9==0:
+                self.log(f"Karta {i+1}: OCR nie odczytał jednocześnie nazwy i ceny; bez hovera pominięto.")
+        except Exception as e:
+            self.log(f"Błąd OCR karty {i+1}: {e}")
+            if self.card_results is None:
+                self.stop_scan()
+                QMessageBox.warning(self,"Błąd OCR kart","Nie udało się przygotować odczytu kart. Skanowanie zatrzymano bez klikania w grze. "+str(e))
+                return
         self.index+=1; self.overlay.refresh()
-        if self.index<total:self.move_to_slot(self.index)
+        if self.index<total:self.timer.start(100)
         else:self.scan_step()
     def process_listing(self,x):
         key=(x.item.casefold(),x.price,x.seller,tuple(x.enchants),x.repairs)
