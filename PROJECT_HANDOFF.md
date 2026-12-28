@@ -1,0 +1,118 @@
+# Kosa AutoMarket — pełny zapis projektu i przekazanie kontekstu
+
+Ostatnia aktualizacja: 28.12.2026
+
+## Repozytorium i zasady pracy
+- Repozytorium: https://github.com/Lizqk054319/jebacklannemos
+- Gałąź robocza: `main`.
+- Aplikacja: osobny program Windows 11 `.exe` do widocznego rynku w Roblox LIFESTEALPVP (Kofi Studios).
+- Użytkownik oczekuje pracy bezpośrednio w repozytorium. Nie wysyłać wersji pośrednich, testowych ani częściowych EXE. Nie opisywać postępów zamiast pracy. Do użytkownika wracać z konkretnym rezultatem.
+- Gotowe wydanie przekazać dopiero po wdrożeniu i testach kompletnego uzgodnionego zakresu. Zawsze podać link do konkretnego GitHub Actions run/artifact.
+- Nie twierdzić, że działa coś, co nie zostało wdrożone i sprawdzone. Nie sugerować, że można widzieć ekran Roblox na komputerze użytkownika.
+
+## Cel i sposób działania
+1. Przy pierwszym użyciu aplikacja prosi o zgodę na przechwytywanie ekranu.
+2. Po zgodzie rozpoznaje widok rynku w całym widocznym pulpicie Roblox. OCR jest lokalny.
+3. Diagnostyka odróżnia rynek od ekwipunku, skrzyni, sprzedaży/wystawionych przedmiotów. Nie powinna uznawać lupy/wyszukiwarki, sortowania ani zakładki wystawiania za oferty.
+4. Rynek ma siatkę ofert 9 kolumn × 4 rzędy.
+5. Przyciski nawigacji: zielony = następna strona; czerwony = poprzednia strona. W grze użytkownik opisał czerwony przycisk jako dwa sloty w lewo od zielonego. Sortowanie otwiera czerwony przycisk przypominający repeater; opcje: Najnowsze, Najstarsze, Najtańsze, Najdroższe.
+6. Karta/tooltip oferty może zawierać nazwę itemu, enchanty, statystyki vanilla, Naprawy, cenę (np. 1.1k), sprzedawcę, czas wygaśnięcia i tekst kliknięcia zakupu.
+7. Ekran potwierdzenia: zielona wełna po lewej „Potwierdź zakup”, czerwona po prawej „Wróć”. Nigdy nie klikać czerwonej kontrolki.
+8. Po zakupie należałoby zweryfikować item w ekwipunku; samo zamknięcie rynku nie dowodzi sukcesu. Przy braku itemu wyświetlić alert o zdjętej/wykupionej ofercie i bezpiecznie wrócić do rynku.
+9. Overlay: nick Roblox, saldo, liczba kupionych przez aplikację przedmiotów, bilans plus/minus.
+10. Filtry: item/typ, maksymalna cena, wymagane enchanty i poziomy, liczba napraw, domyślne ignorowanie kolorowych/custom nazw, dokładna nazwa i kolor nazwy.
+11. Analiza cen powinna korzystać z porównywalnych ofert, mediany, min–max/rozrzutu, liczby próbek i świeżości, a nie jednej przypadkowej ceny.
+12. UI ma być nowoczesne, ciemne, fioletowe/pixel-terminal, inspirowane screenem BK-RYNEK v2.2: CONFIG / ITEM REGISTRY, ACTIVE, START/STOP, Settings/HUD, suwaki Refresh Rate, Confirm Delay, Restart Delay, Action Delay, lista BUYING/SELLING, ADD ITEM. Nie umieszczać linku bkubiak.dev/mods.
+
+## Dokładny opis oferty i zakupu przekazany przez użytkownika
+Tooltip oferty: nazwa itemu, enchanty, statystyki vanilla, Naprawy i numer, cena, sprzedawca, czas wygaśnięcia, „Kliknij, aby kupić”.
+Po kliknięciu oferty ekran potwierdzenia pokazuje duży item pośrodku, zieloną wełnę „Potwierdź zakup” oraz cenę/sprzedawcę/tekst „Kliknij, aby kupić”; czerwona wełna po prawej to „Wróć” z tekstem „Kliknij, aby wrócić!”.
+Po potwierdzeniu rynek się zamyka, item powinien trafić do ekwipunku. Dopiero odczyt itemu w ekwipunku może potwierdzić sukces.
+
+## Potwierdzone księgi LIFESTEALPVP
+Użytkownik potwierdził dokładnie sześć nazw:
+- Niepodpalenie
+- Szybkość
+- Spowolnienie
+- Wytrzymałość
+- Otrucie
+- Obrażenia krytyczne
+
+Nie utożsamiać ich z nazwami z Anarchia.gg. Osobna, niepotwierdzona mapa tekstur (8 kolorów) nie może być automatycznie uznana za mapę ksiąg LIFESTEALPVP.
+
+## Aktualna architektura i pliki
+- `main.py`: aplikacja PySide6; dashboard, skaner, filtry, konto/overlay, historia/ceny, ustawienia, kalibracja, diagnostyka, timer skanowania i odświeżania.
+- `market_core.py`: Listing, parser tooltipów, ceny, matching reguł, klucze porównywalności i podsumowania mediany/min/max.
+- `market_capture.py`: przechwytywanie ekranu/regionów i OCR.
+- `market_vision.py`: OCR całego pulpitu, anchor-y rynku i wykluczenia innych widoków.
+- `market_grid.py`: eksperymentalna, konserwatywna detekcja regularnej siatki 9×4 po potwierdzeniu rynku.
+- `market_cards.py`: OCR widocznych kart bez hoverowania; tytuł, cena i kolor nazwy; nieczytelne karty pomijane.
+- `market_navigation.py`: detekcja pojedynczej czerwonej i zielonej kontrolki na dole ekranu.
+- `market_purchase.py`: tylko odczytowa diagnostyka ekranu potwierdzenia; wymaga polskich etykiet i właściwego układu kolorów; niczego nie klika.
+- `market_enchants.py`: katalog sześciu potwierdzonych ksiąg.
+- `tests/`: testy jednostkowe parsera, OCR kart, siatki, nawigacji, zakupu i enchantów.
+- `.github/workflows/python-checks.yml`: kompilacja modułów i testy.
+- `.github/workflows/windows-build.yml`: budowa Windows przez PyInstaller, Tesseract OCR dołączany do paczki.
+
+## Co obecnie jest wdrożone
+- Ciemne wielozakładkowe GUI.
+- Zgoda na przechwytywanie ekranu i lokalny OCR.
+- Diagnostyka prawdopodobnego widoku rynku i wykluczenia ekwipunku/skrzyni/sprzedaży.
+- Eksport raportu diagnostycznego: screenshot pulpitu + JSON z pozycjami OCR, w katalogu %APPDATA%/KosaAutoMarket/diagnostics.
+- Eksperymentalna automatyczna detekcja siatki 9×4. Wymaga potwierdzenia rynku i mocnego powtarzalnego układu 10 pionowych oraz 5 poziomych granic; przy niepewności odmawia zapisu współrzędnych. Jest przetestowana na syntetycznych obrazach, nie na realnym screenie gry.
+- Ręczna kalibracja siatki pozostaje fallbackiem.
+- OCR widocznych kart po jednorazowym przechwyceniu całej siatki; nazwy i ceny bez poruszania kursorem.
+- Hover tooltipu tylko dla kandydata, który przeszedł podstawowy filtr i wymaga sprawdzenia enchantów/napraw.
+- Tryb ciągły: skan 9×4, zielony przycisk, ponowna detekcja, czerwony przycisk, ponowienie cyklu. Przy niejednoznacznych kontrolkach zatrzymuje się.
+- Oddzielne odświeżanie zielony → czerwony.
+- Filtry dokładnej nazwy, ignorowania kolorowych/custom nazw (domyślnie), koloru nazwy.
+- Historia ofert i porównywalne grupy cen z medianą, minimum, maksimum i liczbą próbek; nazwa koloru jest częścią klucza.
+- Overlay z nickiem/saldem/bilansem wpisywanymi ręcznie; historia zakupów dopisywana ręcznie.
+- Parser cen odrzuca m.in. statystyki ataku jako ceny (test regresyjny).
+- Diagnostyka ekranu potwierdzenia zakupu jest fail-closed i read-only.
+
+## Czego NIE ma jeszcze i nie wolno oznaczać jako gotowe
+- Pełna, niezawodna automatyczna detekcja rynku/siatki na prawdziwym ekranie gry — brak walidacji na rzeczywistym screenie użytkownika.
+- Automatyczny zakup: nie ma klikania oferty, bezpiecznego kliknięcia zielonej wełny ani potwierdzenia zakupu.
+- Weryfikacja zakupionego itemu w ekwipunku i ponowne otwarcie rynku przez NPC.
+- Automatyczne pobieranie nicku/salda/zakupów z konta Roblox; użytkownik wpisuje te dane ręcznie.
+- Walidacja OCR kolorów/enchantów i przycisków na rzeczywistym UI użytkownika.
+- Pełny redesign UI 1:1 według referencji BK-RYNEK v2.2.
+
+## Bezpieczeństwo i ograniczenia
+- Tylko zwykłe, widoczne interakcje UI.
+- Bez wstrzykiwania kodu, manipulowania pamięcią Roblox, ukrytych RemoteEvents, kradzieży danych lub obchodzenia zabezpieczeń.
+- Zakup musi być fail-closed: brak jednoznacznego rozpoznania obu przycisków i ich etykiet = brak kliknięcia.
+- Nie wymyślać współrzędnych przycisków/NPC ani układu UI.
+- OCR zależy od rozdzielczości, skali, kontrastu i fontu; syntetyczne testy nie zastępują walidacji w grze.
+- Nick/saldo/bilans nie są pobierane z konta Roblox.
+
+## GitHub Actions — stan z 28.12.2026
+Najnowszy sprawdzony commit przed zmianami workflow: `48bbabb9da6a6fc430bcc1679c7622553435e410`.
+- Python Checks run `52381241782`: completed / success.
+- Build Windows app run `52381241893`: completed / success.
+- Artifact `KosaAutoMarket-Windows`, ID `18084304956`, rozmiar 366,970,104 bajtów, ważny do 28.03.2027.
+- ZIP artefaktu został sprawdzony: zawiera `KosaAutoMarket.exe`, `START-HERE.txt` i katalog `_internal` z Tesseract OCR.
+- Ten artefakt nie jest kompletną wersją funkcjonalną, ponieważ automatyczny zakup i weryfikacja ekwipunku nie są wdrożone. Nie wysyłać go jako finalnego wydania.
+
+### Dlaczego część wcześniejszych Actions jest czerwona
+To historyczne runy dla wcześniejszych commitów, nie aktualny stan gałęzi. Logi wskazały błędy składniowe:
+- `market_cards.py:145`: niedomknięte `CardWord(...)` — później poprawione w kolejnym commicie.
+- `main.py:503`: błędny klucz słownika `repairs` — później poprawiony.
+- Wcześniejszy Windows build zatrzymał się na błędzie składni w `main.py`; kolejne commity poprawiły kod.
+Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje czerwone historyczne runy; nie oznacza to, że aktualny commit nadal jest zepsuty.
+
+## Priorytety dalszej pracy
+1. Dalsza analiza i poprawa jakości OCR/siatki oraz bezpiecznego skanowania.
+2. Testy regresyjne dla wszystkich parserów, filtrów, nawigacji i rozpoznawania przycisków.
+3. Przebudowa UI do uzgodnionego wyglądu.
+4. Projekt bezpiecznego zakupu dopiero po wiarygodnym rozpoznaniu rzeczywistego dialogu i sposobu weryfikacji ekwipunku; bez zgadywania pozycji.
+5. Automatyczna weryfikacja ekwipunku i obsługa powrotu do NPC tylko po znalezieniu wiarygodnego, widocznego UI flow.
+6. Finalny build Windows dopiero po ukończeniu i testach całego zakresu.
+
+## Preferencje użytkownika
+- Pisz po polsku, krótko i konkretnie.
+- Nie raportuj każdej czynności ani nie opowiadaj „co teraz zrobiłeś”.
+- Samodzielnie diagnozuj i naprawiaj czerwone Actions.
+- Nie wysyłaj wersji pośrednich/testowych.
+- Użytkownik chce gotowy kompletny EXE i bezpośredni link do finalnego artifactu.
