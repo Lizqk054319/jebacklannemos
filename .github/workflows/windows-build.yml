@@ -24,7 +24,7 @@ jobs:
         run: |
           $tess = "C:\Program Files\Tesseract-OCR"
           if (!(Test-Path "$tess\tesseract.exe")) { throw "Tesseract installation not found at $tess" }
-          python -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract --add-data "$tess;Tesseract-OCR" main.py
+          python -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract --collect-all pyautogui --add-data "$tess;Tesseract-OCR" main.py
       - name: Include quick-start instructions
         shell: pwsh
         run: |
