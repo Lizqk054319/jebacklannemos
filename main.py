@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt,QTimer,QRect,QPoint
 from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
-from market_navigation import detect_navigation_buttons
+from market_navigation import detect_navigation_buttons, detect_market_navigation
 from market_core import Listing,parse_tooltip,matches_rule,price_summary
 from market_cards import read_visible_cards
 from market_purchase import detect_purchase_dialog
@@ -340,7 +340,11 @@ class App(QMainWindow):
         time.sleep(0.18)
         try:
             image,offset=capture_desktop()
-            pair=detect_navigation_buttons(image)
+            market_report = analyse_market_screen(image)
+            if not market_report.market_detected:
+                self.log("Nawigacja zablokowana: ekran nie został potwierdzony jako rynek.")
+                return None, offset
+            pair=detect_market_navigation(image, market_confirmed=True)
             if pair is not None and pair.confidence < 0.85:
                 pair=None
             return pair,offset
