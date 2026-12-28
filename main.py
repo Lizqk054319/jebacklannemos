@@ -8,6 +8,7 @@ from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
 from market_core import parse_tooltip,matches_rule
 from market_vision import diagnose_desktop
+from market_enchants import CONFIRMED_ENCHANTS
 
 DATA=Path(os.environ.get("APPDATA",Path.home()/"AppData"/"Roaming"))/"KosaAutoMarket"
 DATA.mkdir(parents=True,exist_ok=True)
@@ -81,7 +82,13 @@ class App(QMainWindow):
     def make_filters(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DODAJ FILTR"))
         row=QHBoxLayout(); self.item=QLineEdit(); self.item.setPlaceholderText("Np. Diamond Helmet"); self.limit=QDoubleSpinBox(); self.limit.setRange(0,999999999); self.limit.setValue(5000); self.limit.setPrefix("$ "); row.addWidget(self.item,3); row.addWidget(self.limit,1); l.addLayout(row)
-        self.enchants=QLineEdit(); self.enchants.setPlaceholderText("Enchanty, np. Protection IV, Mending"); l.addWidget(self.enchants)
+        self.enchants=QLineEdit(); self.enchants.setPlaceholderText("Wymagane księgi, oddziel przecinkami"); l.addWidget(self.enchants)
+        enchant_names=[x.display_name for x in CONFIRMED_ENCHANTS]
+        completer=QCompleter(enchant_names,self.enchants); completer.setCaseSensitivity(Qt.CaseInsensitive); completer.setFilterMode(Qt.MatchContains)
+        self.enchants.setCompleter(completer)
+        enchant_hint=QLabel("Księgi LIFESTEALPVP: "+", ".join(enchant_names))
+        enchant_hint.setWordWrap(True); enchant_hint.setStyleSheet(f"color:{MUTED};padding:4px")
+        l.addWidget(enchant_hint)
         row=QHBoxLayout(); self.minrep=QSpinBox(); self.minrep.setRange(0,999); self.minrep.setPrefix("Naprawy min: "); self.maxrep=QSpinBox(); self.maxrep.setRange(0,999); self.maxrep.setPrefix("Naprawy max: "); add=QPushButton("DODAJ FILTR"); add.clicked.connect(self.add_rule); row.addWidget(self.minrep); row.addWidget(self.maxrep); row.addWidget(add); l.addLayout(row); v.addWidget(f)
         self.rules_table=QTableWidget(0,5); self.rules_table.setHorizontalHeaderLabels(["PRZEDMIOT","LIMIT","ENCHANTY","NAPRAWY","AKTYWNY"]); self.style_table(self.rules_table); v.addWidget(self.rules_table,1)
         row=QHBoxLayout(); rm=QPushButton("USUŃ"); rm.clicked.connect(self.remove_rule); tg=QPushButton("WŁĄCZ / WYŁĄCZ"); tg.clicked.connect(self.toggle_rule); row.addWidget(rm); row.addWidget(tg); row.addStretch(); v.addLayout(row); self.tabs.addTab(p,"Filtry")
