@@ -109,6 +109,29 @@ def basic_matches_rule(item: str, price: float | None, name_color: str, rule: di
     return True
 
 
+
+def tooltip_matches_card(card_item: str, card_price: float, tooltip_item: str,
+                         tooltip_price: float, price_tolerance: float = 0.01) -> bool:
+    """Reject tooltip OCR that does not describe the card currently under the cursor."""
+    import unicodedata
+
+    def normalized(value: str) -> str:
+        value = unicodedata.normalize("NFKD", value.casefold())
+        return "".join(ch for ch in value if ch.isalnum())
+
+    card_name = normalized(card_item)
+    tooltip_name = normalized(tooltip_item)
+    if not card_name or not tooltip_name:
+        return False
+    if card_name not in tooltip_name and tooltip_name not in card_name:
+        return False
+    if card_price <= 0 or tooltip_price <= 0:
+        return False
+    return abs(float(card_price) - float(tooltip_price)) <= max(
+        1.0, abs(float(card_price)) * max(0.0, float(price_tolerance))
+    )
+
+
 def matches_rule(listing: Listing, rule: dict) -> bool:
     if not listing.item or listing.price is None:
         return False
