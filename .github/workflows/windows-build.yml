@@ -33,10 +33,9 @@ jobs:
           1. Extract the entire ZIP to a normal folder.
           2. Run KosaAutoMarket.exe.
           3. Open the market in Roblox.
-          4. In Kosa AutoMarket → Skaner rynku, select the full 9 × 4 listing grid.
-          5. Add item filters and enter your nickname/balance in Konto / overlay.
-          6. Press Start. The app hovers each visible slot and reads its tooltip. Use the floating STOP button to interrupt.
-          The app never clicks listings or purchase controls. Overlay account fields are user-entered.
+          4. In Skaner rynku, click AUTOMATYCZNIE WYKRYJ RYNEK and approve screen capture.
+          5. Review the OCR diagnostic. This build still has the legacy manual-grid scanner; page refresh and auto-buy are not implemented.
+          The app processes screenshots locally. Overlay account fields are user-entered.
           "@ | Set-Content dist\KosaAutoMarket\START-HERE.txt
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
