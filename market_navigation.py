@@ -36,5 +36,5 @@ def detect_navigation_buttons(image):
     green=(gx+gw//2,gy+gh//2); red=(rx+rw//2,ry+rh//2)
     if red[0]>=green[0] or abs(red[1]-green[1])>max(18,int(image.height*.025)): return None
     gap=green[0]-red[0]; avg=(rw+gw)/2
-    if not 1.2*avg<=gap<=5*avg or min(ra,ga)/max(ra,ga)<.35: return None
+    if not 2.0*avg<=gap<=4.0*avg or min(ra,ga)/max(ra,ga)<.35: return None
     return ButtonPair(red,green,min(.99,.72+.2*min(ra,ga)/max(ra,ga)))

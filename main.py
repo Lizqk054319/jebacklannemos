@@ -208,7 +208,9 @@ class App(QMainWindow):
             self.hide(); QApplication.processEvents(); time.sleep(0.18)
         try:
             image,offset=capture_desktop()
-            return detect_navigation_buttons(image),offset
+            pair=detect_navigation_buttons(image)
+            if pair is not None and pair.confidence < 0.85: pair=None
+            return pair,offset
         finally:
             if was_visible:
                 self.showNormal(); self.raise_(); self.activateWindow()
