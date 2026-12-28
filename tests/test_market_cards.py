@@ -49,5 +49,25 @@ class VisibleCardTests(unittest.TestCase):
         self.assertIsNone(cards[0].price)
 
 
+    def test_page_change_requires_multiple_same_slot_differences(self):
+        from market_cards import page_change_observed
+        before = (("sword", 100), ("helmet", 200), ("boots", 300), ("axe", 400))
+        changed = (("sword", 100), ("chestplate", 220), ("bow", 330), ("axe", 400))
+        same = before
+        self.assertTrue(page_change_observed(before, changed))
+        self.assertFalse(page_change_observed(before, same))
+        self.assertFalse(page_change_observed(before, (("sword", 100), None, None, None)))
+        self.assertFalse(page_change_observed(before, (("sword", 100), ("helmet", 200), ("boots", 301), ("axe", 400))))
+
+    def test_return_to_original_page_is_verified_conservatively(self):
+        from market_cards import page_return_observed
+        before = (("sword", 100), ("helmet", 200), ("boots", 300), ("axe", 400))
+        returned = (("sword", 100), ("helmet", 200), ("boots", 300), ("axe", 400))
+        wrong = (("sword", 100), ("chestplate", 220), ("bow", 330), ("axe", 400))
+        self.assertTrue(page_return_observed(before, returned))
+        self.assertFalse(page_return_observed(before, wrong))
+        self.assertFalse(page_return_observed(before, (None, None, None, None)))
+
+
 if __name__ == "__main__":
     unittest.main()
