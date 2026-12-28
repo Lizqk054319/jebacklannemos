@@ -45,7 +45,7 @@ class Overlay(QWidget):
         self.setStyleSheet(f"QWidget{{background:#171020;color:{TEXT};border:1px solid {PURPLE};border-radius:10px;font-family:Segoe UI}} QLabel{{padding:4px;border:0}} QPushButton{{background:#4b1f31;color:white;padding:7px;border:1px solid {RED};border-radius:6px}}")
         v=QVBoxLayout(self); self.info=QLabel(); self.info.setWordWrap(True); v.addWidget(self.info); b=QPushButton("STOP"); b.clicked.connect(app.stop_all); v.addWidget(b); self.refresh()
     def refresh(self):
-        self.info.setText(f"KOSA • LIVE\nRoblox: {self.app.nick.text() or '—'}\nSaldo: {self.app.balance.text() or '—'}\nKupione: {len(self.app.buys)}\nBilans: {self.app.pnl.text() or '—'}\nSkaner: {'AKTYWNY' if self.app.running else 'STOP'}")
+        self.info.setText(f"KOSA • LIVE\nRoblox: {self.app.nick.text() or '—'}\nSaldo: {self.app.balance.text() or '—'}\nKupione: {len(self.app.buys)}\nBilans: {self.app.pnl.text() or '—'}\nTryb: {'ODŚWIEŻANIE' if self.app.refresh_running else 'SKANOWANIE' if self.app.running else 'STOP'}")
 
 class App(QMainWindow):
     def __init__(self):
