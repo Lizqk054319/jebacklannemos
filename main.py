@@ -2,6 +2,7 @@ from __future__ import annotations
 import ctypes,json,os,sys,time
 from pathlib import Path
 import pyautogui,pytesseract
+from PIL import ImageDraw
 from PySide6.QtCore import Qt,QTimer,QRect,QPoint
 from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
@@ -231,6 +232,7 @@ class App(QMainWindow):
                     "Rynek został rozpoznany, ale nie znaleziono wystarczająco czytelnego regularnego układu 9 × 4. Nie zapisano współrzędnych. Użyj ręcznego zaznaczenia albo zapisz raport diagnostyczny.")
                 return
             self.grid = ScreenRegion(offset[0] + result.left, offset[1] + result.top, result.width, result.height)
+            self._show_grid_detection_preview(image, result)
             self.cfg["market_grid"] = self.grid.as_dict()
             self.cfg["market_grid_detection"] = result.to_dict()
             self.save_all()
@@ -243,6 +245,19 @@ class App(QMainWindow):
         except Exception as e:
             self.log("Błąd wykrywania siatki: " + str(e))
             QMessageBox.warning(self, "Wykrywanie siatki", str(e))
+
+    def _show_grid_detection_preview(self, image, result):
+        preview = image.copy()
+        draw = ImageDraw.Draw(preview)
+        for x in result.vertical_boundaries:
+            draw.line((x, result.top, x, result.top + result.height), fill=(74, 222, 128), width=3)
+        for y in result.horizontal_boundaries:
+            draw.line((result.left, y, result.left + result.width, y), fill=(74, 222, 128), width=3)
+        preview.thumbnail((1000, 650))
+        raw = preview.convert("RGB").tobytes()
+        q = QImage(raw, preview.width, preview.height, preview.width*3, QImage.Format_RGB888).copy()
+        self.preview.setPixmap(QPixmap.fromImage(q).scaled(self.preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self.tabs.setCurrentIndex(0)
 
     def export_diagnostic_report(self):
         if not self.ensure_screen_consent():
