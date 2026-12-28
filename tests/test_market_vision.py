@@ -22,6 +22,20 @@ class MarketVisionTests(unittest.TestCase):
         self.assertFalse(report.market_detected)
         self.assertIn("Ekwipunek", report.excluded_ui_detected)
 
+    def test_sorting_labels_alone_do_not_confirm_market(self):
+        report = analyse_market_screen(
+            Image.new("RGB", (800, 600)),
+            [w("Najnowsze"), w("Najstarsze"), w("Najtańsze"), w("Najdroższe")],
+        )
+        self.assertFalse(report.market_detected)
+
+    def test_three_independent_market_anchors_are_sufficient(self):
+        report = analyse_market_screen(
+            Image.new("RGB", (800, 600)),
+            [w("Szukaj"), w("Sprzedawca"), w("Cena")],
+        )
+        self.assertTrue(report.market_detected)
+
 
 if __name__ == "__main__":
     unittest.main()
