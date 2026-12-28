@@ -26,7 +26,7 @@ jobs:
           python -m pip install -r requirements.txt pyinstaller
       - name: Validate source and unit tests before packaging
         run: |
-          python -m py_compile main.py market_core.py market_capture.py market_vision.py market_enchants.py market_navigation.py market_grid.py market_cards.py market_purchase.py
+          python -m py_compile main.py market_core.py market_capture.py market_vision.py market_enchants.py market_navigation.py market_grid.py market_cards.py market_purchase.py market_inventory.py
           python -m unittest discover -s tests -v
       - name: Build Windows executable with bundled OCR
         shell: pwsh
