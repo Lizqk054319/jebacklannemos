@@ -137,7 +137,11 @@ def detect_purchase_dialog(image: Image.Image, language: str = "eng+pol") -> Pur
         # on the confirmation screen.
         label_x=(lx0+lx1)//2
         label_y=(ly0+ly1)//2
-        return abs(label_x-center[0]) <= max(130,(bx1-bx0)*2) and abs(label_y-center[1]) <= max(150,(by1-by0)*3)
+        # Keep OCR text tightly associated with its own wool button. The old
+        # 130/150 px fallback could accept unrelated labels elsewhere in the
+        # dialog, which is unsafe for any future click automation.
+        return (abs(label_x-center[0]) <= max(90,(bx1-bx0)*1.5)
+                and abs(label_y-center[1]) <= max(105,(by1-by0)*2.5))
 
     if not near(confirm_label,green_center,(gx,gy,gx+gw,gy+gh)):
         return None
