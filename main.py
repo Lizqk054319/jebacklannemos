@@ -8,7 +8,7 @@ from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
 from market_navigation import detect_navigation_buttons, detect_market_navigation
-from market_core import Listing,parse_tooltip,matches_rule,price_summary
+from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule
 from market_cards import read_visible_cards
 from market_purchase import detect_purchase_dialog
 from market_vision import diagnose_desktop, analyse_market_screen
@@ -472,28 +472,9 @@ class App(QMainWindow):
         readable = sum(1 for card in self.card_results if card.item and card.price is not None)
         self.log(f"OCR widocznych kart: {readable}/{len(self.card_results)} ofert ma rozpoznaną nazwę i cenę. Bez ruchu kursora.")
     def _basic_candidate_rules(self, item, price, name_color="unknown"):
-        name = (item or "").casefold()
-        chromatic = {"red", "green", "blue", "yellow", "purple"}
-        candidates = []
-        for rule in self.rules:
-            if not rule.get("enabled", True) or price is None:
-                continue
-            wanted_name = (rule.get("item") or "").casefold()
-            if wanted_name and wanted_name not in name:
-                continue
-            if rule.get("exact_name") and name != wanted_name:
-                continue
-            if price > float(rule.get("limit", float("inf"))):
-                continue
-            if rule.get("ignore_named", True) and name_color in chromatic:
-                continue
-            wanted_color = rule.get("name_color")
-            if wanted_color == "neutral" and name_color in chromatic:
-                continue
-            if wanted_color and wanted_color != "neutral" and name_color != wanted_color:
-                continue
-            candidates.append(rule)
-        return candidates
+        return [rule for rule in self.rules
+                if basic_matches_rule(item, price, name_color, rule)]
+
     def scan_step(self):
         if not self.running:return
         cols=self.cols.value(); total=cols*self.rows.value(); i=self.index
