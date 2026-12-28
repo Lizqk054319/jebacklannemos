@@ -8,7 +8,7 @@ from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
 from market_navigation import detect_navigation_buttons
-from market_core import Listing,parse_tooltip,matches_rule
+from market_core import Listing,parse_tooltip,matches_rule,price_summary
 from market_cards import read_visible_cards
 from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
@@ -121,7 +121,12 @@ class App(QMainWindow):
         f2,l2=self.card(); l2.addWidget(QLabel("DODAJ KUPIONY PRZEDMIOT")); row=QHBoxLayout(); self.buyname=QLineEdit(); self.buyname.setPlaceholderText("Nazwa przedmiotu"); self.buyprice=QDoubleSpinBox(); self.buyprice.setRange(0,999999999); self.buyprice.setPrefix("$ "); add=QPushButton("DODAJ"); add.clicked.connect(self.add_buy); row.addWidget(self.buyname,3); row.addWidget(self.buyprice,1); row.addWidget(add); l2.addLayout(row)
         self.buytable=QTableWidget(0,3); self.buytable.setHorizontalHeaderLabels(["PRZEDMIOT","CENA","DATA"]); self.style_table(self.buytable); l2.addWidget(self.buytable); v.addWidget(f2,1); self.tabs.addTab(p,"Konto / overlay")
     def make_history(self):
-        p=QWidget(); v=QVBoxLayout(p); self.histtable=QTableWidget(0,7); self.histtable.setHorizontalHeaderLabels(["CZAS","PRZEDMIOT","CENA","SPRZEDAWCA","ENCHANTY","NAPRAWY","WYGASA"]); self.style_table(self.histtable); v.addWidget(self.histtable); self.tabs.addTab(p,"Historia")
+        p=QWidget(); v=QVBoxLayout(p)
+        v.addWidget(QLabel("HISTORIA WYKRYTYCH OFERT"))
+        self.histtable=QTableWidget(0,8); self.histtable.setHorizontalHeaderLabels(["CZAS","PRZEDMIOT","CENA","SPRZEDAWCA","ENCHANTY","NAPRAWY","KOLOR","WYGASA"]); self.style_table(self.histtable); v.addWidget(self.histtable,3)
+        v.addWidget(QLabel("ANALIZA CEN • MEDIANA I ROZRZUT"))
+        self.pricetable=QTableWidget(0,7); self.pricetable.setHorizontalHeaderLabels(["PRZEDMIOT","ENCHANTY","NAPRAWY","KOLOR","PRÓBKI","MEDIANA","MIN–MAX"]); self.style_table(self.pricetable); v.addWidget(self.pricetable,2)
+        self.tabs.addTab(p,"Historia / ceny")
     def make_settings(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("SILNIK OCR")); self.tesspath=QLineEdit(); self.tesspath.setPlaceholderText("Zostaw puste, jeśli OCR jest dołączony"); l.addWidget(self.tesspath)
         row=QHBoxLayout(); ch=QPushButton("WSKAŻ TESSERACT.EXE"); ch.clicked.connect(self.choose_tess); test=QPushButton("TEST OCR"); test.clicked.connect(self.check_ocr); row.addWidget(ch); row.addWidget(test); l.addLayout(row); self.ocrlabel=QLabel(); l.addWidget(self.ocrlabel); v.addWidget(f)
@@ -495,7 +500,7 @@ class App(QMainWindow):
     def process_listing(self,x):
         key=(x.item.casefold(),x.price,x.seller,tuple(x.enchants),x.repairs)
         if key in self.seen:return
-        self.seen.add(key); self.history.append({"time":time.strftime("%Y-%m-%d %H:%M:%S"),"item":x.item,"price":x.price,"seller":x.seller,"enchants":x.enchants,"repairs":x.repairs,"expires":x.expires,"raw_text":x.raw_text}); self.history=self.history[-3000:]; write(HIST,self.history)
+        self.seen.add(key); self.history.append({"time":time.strftime("%Y-%m-%d %H:%M:%S"),"item":x.item,"price":x.price,"seller":x.seller,"enchants":x.enchants,repairs`:x.repairs,"expires":x.expires,"raw_text":x.raw_text,"name_color":x.name_color}); self.history=self.history[-3000:]; write(HIST,self.history)
         good=[r for r in self.rules if r.get("enabled",True) and matches_rule(x,r)]
         if good:self.log(f"OKAZJA: {x.item} • {x.price:g} • {x.seller or 'sprzedawca?'}"); QApplication.beep() if self.sound.isChecked() else None
         self.refresh_tables()
@@ -523,8 +528,15 @@ class App(QMainWindow):
             for c,x in enumerate(vals):self.rules_table.setItem(i,c,QTableWidgetItem(str(x)))
         self.histtable.setRowCount(0)
         for r in reversed(self.history[-500:]):
-            i=self.histtable.rowCount(); self.histtable.insertRow(i); vals=[r.get("time",""),r.get("item",""),r.get("price",""),r.get("seller",""),", ".join(r.get("enchants",[])),r.get("repairs","—"),r.get("expires","")]
+            i=self.histtable.rowCount(); self.histtable.insertRow(i); vals=[r.get("time",""),r.get("item",""),r.get("price",""),r.get("seller",""),", ".join(r.get("enchants",[])),r.get("repairs","—"),r.get("name_color","unknown"),r.get("expires","")]
             for c,x in enumerate(vals):self.histtable.setItem(i,c,QTableWidgetItem(str(x)))
+        self.pricetable.setRowCount(0)
+        price_items=[Listing(item=r.get("item",""),price=r.get("price"),enchants=r.get("enchants",[]),repairs=r.get("repairs"),name_color=r.get("name_color","unknown")) for r in self.history]
+        for key,summary in sorted(price_summary(price_items).items(),key=lambda item:item[0][0]):
+            i=self.pricetable.rowCount(); self.pricetable.insertRow(i)
+            item_name,enchants,repairs,color=key
+            vals=[item_name,", ".join(enchants),repairs if repairs is not None else "—",color,summary["count"],f'{summary["median"]:g}',f'{summary["minimum"]:g}–{summary["maximum"]:g}']
+            for col,value in enumerate(vals):self.pricetable.setItem(i,col,QTableWidgetItem(str(value)))
         self.buytable.setRowCount(0)
         for r in reversed(self.buys[-200:]):
             i=self.buytable.rowCount(); self.buytable.insertRow(i)
