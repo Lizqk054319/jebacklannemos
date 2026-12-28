@@ -2,6 +2,7 @@ from __future__ import annotations
 
 """Conservative, read-only detector for a 9x4 listing grid."""
 from dataclasses import dataclass, asdict
+from bisect import bisect_left
 from PIL import Image, ImageFilter
 
 
@@ -44,6 +45,10 @@ def _sequence(profile: list[float], count: int, min_step: int, max_step: int):
     if len(peaks) < count:
         return None
     baseline = sorted(profile)[len(profile)//2] + 0.5
+    # Limit candidate starts to strong edges; binary search keeps matching fast
+    # even on 4K desktop captures with thousands of small UI edges.
+    peaks = sorted(sorted(peaks, key=lambda item: item[1], reverse=True)[:240])
+    peak_positions = [item[0] for item in peaks]
     best = None
     for start, _ in peaks:
         for step in range(min_step, max_step+1):
@@ -51,10 +56,16 @@ def _sequence(profile: list[float], count: int, min_step: int, max_step: int):
             tolerance = max(2, int(step * 0.055))
             for k in range(count):
                 target = start + k * step
-                nearby = [(p, v) for p, v in peaks if abs(p-target) <= tolerance]
-                if not nearby:
+                index = bisect_left(peak_positions, target)
+                candidates = []
+                for j in (index-1, index):
+                    if 0 <= j < len(peaks):
+                        p0, v0 = peaks[j]
+                        if abs(p0-target) <= tolerance:
+                            candidates.append((p0, v0))
+                if not candidates:
                     break
-                p, v = max(nearby, key=lambda item: item[1])
+                p, v = max(candidates, key=lambda item: item[1])
                 positions.append(p)
                 strengths.append(v)
             if len(positions) != count or len(set(positions)) != count:
