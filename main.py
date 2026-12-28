@@ -471,11 +471,29 @@ class App(QMainWindow):
         self.card_origin = offset
         readable = sum(1 for card in self.card_results if card.item and card.price is not None)
         self.log(f"OCR widocznych kart: {readable}/{len(self.card_results)} ofert ma rozpoznaną nazwę i cenę. Bez ruchu kursora.")
-    def _basic_candidate_rules(self, item, price):
+    def _basic_candidate_rules(self, item, price, name_color="unknown"):
         name = (item or "").casefold()
-        return [r for r in self.rules if r.get("enabled", True)
-                and (not r.get("item") or r["item"].casefold() in name)
-                and price is not None and price <= float(r.get("limit", float("inf")))]
+        chromatic = {"red", "green", "blue", "yellow", "purple"}
+        candidates = []
+        for rule in self.rules:
+            if not rule.get("enabled", True) or price is None:
+                continue
+            wanted_name = (rule.get("item") or "").casefold()
+            if wanted_name and wanted_name not in name:
+                continue
+            if rule.get("exact_name") and name != wanted_name:
+                continue
+            if price > float(rule.get("limit", float("inf"))):
+                continue
+            if rule.get("ignore_named", True) and name_color in chromatic:
+                continue
+            wanted_color = rule.get("name_color")
+            if wanted_color == "neutral" and name_color in chromatic:
+                continue
+            if wanted_color and wanted_color != "neutral" and name_color != wanted_color:
+                continue
+            candidates.append(rule)
+        return candidates
     def scan_step(self):
         if not self.running:return
         cols=self.cols.value(); total=cols*self.rows.value(); i=self.index
@@ -496,7 +514,7 @@ class App(QMainWindow):
             self.scanned+=1
             self.progress.setText(f"Karta {i+1}/{total} • {card.item or 'brak nazwy'} • {card.price if card.price is not None else 'brak ceny'}")
             if card.item and card.price is not None:
-                candidates=self._basic_candidate_rules(card.item, card.price)
+                candidates=self._basic_candidate_rules(card.item, card.price, card.title_color)
                 needs_details=any(r.get("enchants") or r.get("min_repairs") is not None or r.get("max_repairs") is not None for r in candidates)
                 listing=Listing(item=card.item, price=card.price, raw_text=card.raw_text, name_color=card.title_color)
                 if candidates and needs_details:
