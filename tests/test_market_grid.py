@@ -27,6 +27,10 @@ class ListingGridDetectionTests(unittest.TestCase):
         self.assertEqual(result.columns, 9)
         self.assertEqual(result.rows, 4)
         self.assertGreaterEqual(result.confidence, 0.78)
+        self.assertAlmostEqual(result.left, 150, delta=5)
+        self.assertAlmostEqual(result.top, 170, delta=5)
+        self.assertAlmostEqual(result.width, 810, delta=5)
+        self.assertAlmostEqual(result.height, 300, delta=5)
 
 
 if __name__ == "__main__":
