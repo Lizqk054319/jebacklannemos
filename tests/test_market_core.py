@@ -68,6 +68,18 @@ Cena: 1.1k""")
         self.assertEqual(group["median"], 150)
         self.assertEqual(group["count"], 2)
 
+    def test_exact_name_and_custom_name_color_filters(self):
+        listing = Listing(item="LifeSteal Pickaxe", price=500, name_color="red")
+        base = {"item": "LifeSteal Pickaxe", "limit": 500, "ignore_named": False}
+        self.assertTrue(matches_rule(listing, base))
+        self.assertFalse(matches_rule(listing, {**base, "exact_name": True, "item": "Pickaxe"}))
+        self.assertTrue(matches_rule(listing, {**base, "exact_name": True}))
+        self.assertTrue(matches_rule(listing, {**base, "name_color": "red"}))
+        self.assertFalse(matches_rule(listing, {**base, "name_color": "blue"}))
+        self.assertFalse(matches_rule(listing, {**base, "ignore_named": True}))
+        neutral = Listing(item="Diamond Sword", price=500, name_color="unknown")
+        self.assertTrue(matches_rule(neutral, {"item": "Diamond Sword", "limit": 500, "name_color": "neutral"}))
+
 
 if __name__ == "__main__":
     unittest.main()
