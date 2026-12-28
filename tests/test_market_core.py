@@ -41,13 +41,13 @@ Cena: 1.1k""")
             "Niepodpalenie", "Szybkość", "Spowolnienie",
             "Wytrzymałość", "Otrucie", "Obrażenia krytyczne",
         ]
-        listing = parse_tooltip("Diamond Sword\\n" + "\\n".join(names) + "\\nNaprawy: 1\\nCena: 500")
+        listing = parse_tooltip("Diamond Sword\n" + "\n".join(names) + "\nNaprawy: 1\nCena: 500")
         self.assertEqual(listing.enchants, names)
         rule = {"item": "Diamond Sword", "limit": 500, "enchants": ["Szybkosc", "Otrucie"]}
         self.assertTrue(matches_rule(listing, rule))
 
     def test_custom_enchant_level_is_preserved_for_matching(self):
-        listing = parse_tooltip("Diamond Sword\\nSzybkość II\\nCena: 500")
+        listing = parse_tooltip("Diamond Sword\nSzybkość II\nCena: 500")
         self.assertIn("Szybkość II", listing.enchants)
         self.assertTrue(matches_rule(listing, {"item": "Diamond Sword", "limit": 500, "enchants": ["Szybkosc 2"]}))
 
