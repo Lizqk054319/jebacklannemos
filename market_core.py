@@ -117,7 +117,7 @@ def matches_rule(listing: Listing, rule: dict) -> bool:
 
 def comparable_key(listing: Listing) -> tuple:
     return (listing.item.casefold(), tuple(sorted(normalize_enchant(x) for x in listing.enchants)),
-            listing.repairs)
+            listing.repairs, listing.name_color)
 
 
 def price_summary(listings: Iterable[Listing]) -> dict:
