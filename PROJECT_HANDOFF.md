@@ -102,6 +102,14 @@ To historyczne runy dla wcześniejszych commitów, nie aktualny stan gałęzi. L
 - Wcześniejszy Windows build zatrzymał się na błędzie składni w `main.py`; kolejne commity poprawiły kod.
 Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje czerwone historyczne runy; nie oznacza to, że aktualny commit nadal jest zepsuty.
 
+## Zapis postępu — 28.12.2026, późny wieczór
+- Commit bazowy: `33139b6e386534d62e3a7ec4ed4d42e05e48530c`.
+- Python Checks run `52388217097` (#103): completed / success; kompilacja i komplet testów jednostkowych przeszły.
+- Windows Build run `52388217219` (#102): w trakcie budowania EXE w chwili ostatniej kontroli; nie traktować jako finalnego wydania.
+- Wykonano dodatkowy audyt OCR tooltipa: wcześniej nieudany tooltip mógł pozostawić w pamięci dane z karty i przejść do zapisu, mimo że kandydat wymagał enchantów/napraw. Zabezpieczenie dodane w kolejnym commicie: wymagane jest zgodne rozpoznanie nazwy oraz ceny karty i tooltipa; w przeciwnym razie oferta jest pomijana.
+- Nowa funkcja `tooltip_matches_card` ma testy dla zgodnego odczytu, innej nazwy, innej ceny i pustych danych.
+- Ostatnia kontrola automatyczna po tej zmianie powinna obejmować Python Checks i Windows Build; dopiero ich wyniki potwierdzają stan commita.
+
 ## Priorytety dalszej pracy
 1. Dalsza analiza i poprawa jakości OCR/siatki oraz bezpiecznego skanowania.
 2. Testy regresyjne dla wszystkich parserów, filtrów, nawigacji i rozpoznawania przycisków.
