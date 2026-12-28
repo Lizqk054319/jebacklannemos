@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json,os,sys,time
+import ctypes,json,os,sys,time
 from pathlib import Path
 import pyautogui,pytesseract
 from PySide6.QtCore import Qt,QTimer,QRect,QPoint
@@ -204,5 +204,8 @@ class App(QMainWindow):
         self.save_all(); e.accept()
 
 def main():
+    if sys.platform == 'win32':
+        try: ctypes.windll.user32.SetProcessDPIAware()
+        except Exception: pass
     app=QApplication(sys.argv); w=App(); w.show(); sys.exit(app.exec())
 if __name__=="__main__":main()
