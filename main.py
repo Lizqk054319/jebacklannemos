@@ -455,11 +455,14 @@ class App(QMainWindow):
             self.progress.setText("Błąd powrotu: "+str(e)); self.stop_scan()
     def _scan_refresh_resume(self):
         if not self.running:return
+        # A page transition invalidates the previous OCR snapshot. Re-capture
+        # all visible cards at the start of every cycle instead of reusing the
+        # first page's cached results.
+        self.card_results=None
         self.scan_cycles+=1; self.index=0
         self.progress.setText(f"Cykl {self.scan_cycles}: ponowny odczyt siatki ofert.")
         self.move_to_slot(0)
         self.timer.start(max(500,int(self.delay.value()*1000)))
-
     def _prepare_card_scan(self):
         image, offset = self._capture_game_desktop()
         local = (self.grid.left-offset[0], self.grid.top-offset[1],
