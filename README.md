@@ -5,7 +5,8 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market.
 ## Current redesigned build
 
 - Dark purple multi-tab desktop UI.
-- Captures the complete virtual desktop for a visual preview and OCR diagnostics.
+- Adds a consent prompt before full-desktop capture; OCR is processed locally.
+- Includes a conservative automatic market-screen diagnostic that looks for multiple market text anchors and rejects visible inventory/chest/selling labels.
 - Calibrates the visible market grid once, then scans the 9 × 4 listing slots by moving the mouse over each slot and reading its visible tooltip.
 - Reads listing fields using OCR and the market parser: item, compact price, seller, enchantments, repairs and expiry where the game text is readable.
 - Item filters: name, maximum price, required enchantments and repair range.
@@ -16,16 +17,16 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market.
 ## First use
 
 1. Start Roblox and open the LIFESTEALPVP market NPC screen.
-2. Open Kosa AutoMarket → **Skaner rynku**.
-3. Click **ZAZNACZ SIATKĘ RYNKU 9 × 4**. Drag a rectangle around the visible item grid only; do not include the bottom navigation controls.
-4. In **Filtry**, add the item(s) and maximum prices you want to watch.
-5. In **Konto / overlay**, enter your Roblox nickname, current balance and balance/profit text.
-6. Return to Dashboard and press **START — SKANUJ CAŁY RYNEK**. The app hides its main window, shows the small overlay and moves the mouse over each visible slot. The floating STOP button interrupts the scan.
-7. Use **PODGLĄD EKRANU** before scanning if you want to verify what the OCR can see.
+2. Open Kosa AutoMarket → **Skaner rynku** and click **AUTOMATYCZNIE WYKRYJ RYNEK**.
+3. On first use, approve screen capture. The desktop image is processed locally by OCR.
+4. Review the diagnostic result. It requires multiple independent text anchors; a lone search tooltip is not enough.
+5. This diagnostic is the first migration step. The existing listing scanner still uses the old manual grid calibration; do not treat the new page-refresh or automatic-buy flow as implemented yet.
 
 ## Important limitations
 
-- The scanner reads the visible page only. It does not yet turn market pages, select sort modes, search the market or buy listings.
+- The new full-screen diagnostic only identifies a likely market view from OCR text. It does not yet identify the green next-page / red previous-page buttons or automate page refresh.
+- The legacy listing scanner still uses manual grid calibration and hover OCR. It has not yet been replaced by the requested no-calibration page-refresh scanner.
+- Automatic purchasing and green-wool confirmation are not implemented. No purchase action is issued by the current build.
 - It uses ordinary visible UI hover movement only. It does not click offers, confirm purchases, inject code, inspect Roblox memory, use hidden RemoteEvents or bypass game protections.
 - Nickname, balance and profit/loss are entered by the user; the overlay does not log into Roblox or extract account credentials.
 - OCR accuracy depends on game UI scale, display resolution, tooltip position and text clarity. If the OCR cannot confidently read a tooltip, the slot is reported as unreadable rather than inventing a listing.
