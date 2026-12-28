@@ -38,3 +38,10 @@ def detect_navigation_buttons(image):
     gap=green[0]-red[0]; avg=(rw+gw)/2
     if not 2.0*avg<=gap<=4.0*avg or min(ra,ga)/max(ra,ga)<.35: return None
     return ButtonPair(red,green,min(.99,.72+.2*min(ra,ga)/max(ra,ga)))
+
+
+def detect_market_navigation(image: Image.Image, market_confirmed: bool = False):
+    """Return page controls only after the caller independently confirms the market UI."""
+    if not market_confirmed:
+        return None
+    return detect_navigation_buttons(image)
