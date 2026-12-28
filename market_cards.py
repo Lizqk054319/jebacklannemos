@@ -95,6 +95,42 @@ def _color_name(image: Image.Image, box: tuple[int, int, int, int]) -> str:
     return name if amount >= 3 else "unknown"
 
 
+
+def page_signature(cards: list[VisibleCard]) -> tuple:
+    """Stable per-slot identity snapshot used to verify pagination transitions."""
+    import unicodedata
+    signature = []
+    for card in cards:
+        name = unicodedata.normalize("NFKD", card.item.casefold())
+        name = "".join(ch for ch in name if ch.isalnum())
+        price = None if card.price is None else round(float(card.price), 2)
+        signature.append((name, price) if name and price is not None else None)
+    return tuple(signature)
+
+
+def page_change_observed(before: tuple, after: tuple, min_comparable: int = 4,
+                         min_changed: int = 2) -> bool:
+    """Require several readable, same-slot changes before accepting a new page."""
+    if len(before) != len(after) or not before:
+        return False
+    pairs = [(a, b) for a, b in zip(before, after) if a is not None and b is not None]
+    if len(pairs) < min_comparable:
+        return False
+    changed = sum(a != b for a, b in pairs)
+    return changed >= min_changed
+
+
+def page_return_observed(before: tuple, after: tuple, min_comparable: int = 4) -> bool:
+    """Confirm a return to the original page; uncertain OCR must stop the cycle."""
+    if len(before) != len(after) or not before:
+        return False
+    pairs = [(a, b) for a, b in zip(before, after) if a is not None and b is not None]
+    if len(pairs) < min_comparable:
+        return False
+    changed = sum(a != b for a, b in pairs)
+    return changed <= max(1, len(pairs) // 5)
+
+
 def read_visible_cards(
     image: Image.Image,
     grid: tuple[int, int, int, int],
