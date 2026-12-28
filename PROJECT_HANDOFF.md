@@ -110,6 +110,14 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Nowa funkcja `tooltip_matches_card` ma testy dla zgodnego odczytu, innej nazwy, innej ceny i pustych danych.
 - Ostatnia kontrola automatyczna po tej zmianie powinna obejmować Python Checks i Windows Build; dopiero ich wyniki potwierdzają stan commita.
 
+## Zapis postępu — kontynuacja 28.12.2026
+- Build Windows z commita `efeaf3b4a56180e63f9c5c77d95fbc085f62f971` zakończył się sukcesem. Artifact `KosaAutoMarket-Windows` istnieje w runie `52388722897`, ale jest to build kontrolny, nie finalne wydanie.
+- Python Checks run `52388722925` zakończył się sukcesem: kompilacja i komplet testów przeszły.
+- Dodano weryfikację rzeczywistej zmiany strony przed kliknięciem czerwonego przycisku w trybie ciągłym. OCR porównuje pozycje ofert przed i po kliknięciu zielonego; jeśli nie widać co najmniej kilku zgodnych zmian, cykl jest zatrzymywany i czerwony przycisk nie jest klikany.
+- Po kliknięciu czerwonego przycisku aplikacja ponownie porównuje widoczne oferty ze stroną bazową. Następny skan rozpoczyna się dopiero po potwierdzeniu powrotu.
+- Dodano testy sygnatur stron: odrzucanie braku zmian, zbyt małej liczby czytelnych kart i niewłaściwego powrotu.
+- To nadal nie jest walidacja na prawdziwym ekranie Roblox. OCR musi zostać sprawdzony na rzeczywistym rynku przed użyciem automatyzacji.
+
 ## Priorytety dalszej pracy
 1. Dalsza analiza i poprawa jakości OCR/siatki oraz bezpiecznego skanowania.
 2. Testy regresyjne dla wszystkich parserów, filtrów, nawigacji i rozpoznawania przycisków.
