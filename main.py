@@ -9,7 +9,7 @@ from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
 from market_navigation import detect_navigation_buttons, detect_market_navigation
 from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card
-from market_cards import read_visible_cards
+from market_cards import read_visible_cards, page_signature, page_change_observed, page_return_observed
 from market_purchase import detect_purchase_dialog
 from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
@@ -56,7 +56,7 @@ class App(QMainWindow):
         super().__init__(); self.cfg=read(CFG,{}); self.rules=self.cfg.get("rules",[]); self.history=read(HIST,[]); self.buys=read(BUYS,[])
         try:self.grid=ScreenRegion.from_dict(self.cfg["market_grid"])
         except Exception:self.grid=None
-        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set(); self.card_results=None; self.card_origin=(0,0)
+        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set(); self.card_results=None; self.card_origin=(0,0); self.page_signature_before=None; self.page_signature_next=None
         self.setWindowTitle("Kosa AutoMarket"); self.resize(1240,820); self.setMinimumSize(1000,680)
         self.setStyleSheet(f"""QWidget{{background:{BG};color:{TEXT};font-family:Segoe UI}} QFrame#card{{background:{PANEL};border:1px solid #342642;border-radius:12px}} QPushButton{{background:#251b33;border:1px solid #49345f;border-radius:8px;padding:10px;color:white;font-weight:650}} QPushButton:hover{{border:1px solid {PURPLE}}} QPushButton#go{{background:{PURPLE};color:#160c20;border:0;font-weight:900}} QPushButton#stop{{background:#4b1f31;border:1px solid {RED}}} QLineEdit,QDoubleSpinBox,QSpinBox{{background:#100d17;border:1px solid #49345f;border-radius:7px;padding:8px;color:white}} QTabBar::tab{{background:#211a2d;padding:11px 18px}} QTabBar::tab:selected{{background:#49305f}} QTableWidget{{background:#100d17;gridline-color:#30253f}} QHeaderView::section{{background:#251b33;padding:8px}} QPlainTextEdit{{background:#100d17;border:1px solid #30253f;border-radius:7px}}""")
         self.build(); self.timer=QTimer(self); self.timer.timeout.connect(self.scan_step); self.refresh_timer=QTimer(self); self.refresh_timer.timeout.connect(self.refresh_page_step); self.refresh_running=False; self.overlay=Overlay(self); self.restore(); self.refresh_tables(); self.check_ocr(); self.grid_status()
@@ -427,16 +427,36 @@ class App(QMainWindow):
         x=self.grid.left+int((i%cols+.5)*self.grid.width/cols)
         y=self.grid.top+int((i//cols+.5)*self.grid.height/rows)
         pyautogui.moveTo(x,y,duration=.08)
+    def _read_market_page_signature(self):
+        if not self.grid:
+            return None
+        image, offset = self._capture_game_desktop()
+        report = analyse_market_screen(image)
+        if not report.market_detected:
+            return None
+        local = (self.grid.left-offset[0], self.grid.top-offset[1],
+                 self.grid.width, self.grid.height)
+        try:
+            cards = read_visible_cards(image, local, self.cols.value(), self.rows.value())
+        except Exception:
+            return None
+        return page_signature(cards)
+
     def _scan_refresh_next(self):
         if not self.running:return
         try:
+            if self.card_results is None:
+                self.progress.setText("Przerwano: brak zapisanego obrazu strony bazowej.")
+                self.stop_scan(); return
+            self.page_signature_before = page_signature(self.card_results)
+            self.page_signature_next = None
             pair,offset=self._navigation_pair()
             if pair is None:
                 self.progress.setText("Przerwano: nie potwierdzono pary przycisków.")
                 self.log("Tryb ciągły zatrzymany — niejednoznaczne przyciski.")
                 self.stop_scan(); return
             pyautogui.click(pair.next[0]+offset[0],pair.next[1]+offset[1])
-            self.progress.setText("Odświeżanie: kliknięto zielony przycisk następnej strony.")
+            self.progress.setText("Kliknięto zielony przycisk — weryfikuję, czy zmieniła się strona.")
             QTimer.singleShot(int(self.transition_delay.value()*1000),self._scan_refresh_previous)
         except Exception as e:
             self.progress.setText("Błąd odświeżania: "+str(e)); self.stop_scan()
@@ -448,19 +468,31 @@ class App(QMainWindow):
                 self.progress.setText("Przerwano: przyciski zmieniły się po przejściu strony.")
                 self.log("Tryb ciągły zatrzymany — nie potwierdzono przycisków po zmianie strony.")
                 self.stop_scan(); return
+            current = self._read_market_page_signature()
+            if current is None or not page_change_observed(self.page_signature_before, current):
+                self.progress.setText("Przerwano: OCR nie potwierdził zmiany zawartości strony.")
+                self.log("Tryb ciągły zatrzymany — zielony przycisk nie zmienił jednoznacznie widocznych ofert; czerwony nie został kliknięty.")
+                self.stop_scan(); return
+            self.page_signature_next = current
             pyautogui.click(pair.previous[0]+offset[0],pair.previous[1]+offset[1])
-            self.progress.setText("Odświeżanie: kliknięto czerwony przycisk powrotu.")
-            QTimer.singleShot(int(self.refresh_delay.value()*1000),self._scan_refresh_resume)
+            self.progress.setText("Kliknięto czerwony przycisk — weryfikuję powrót do strony bazowej.")
+            QTimer.singleShot(int(self.transition_delay.value()*1000),self._scan_refresh_resume)
         except Exception as e:
             self.progress.setText("Błąd powrotu: "+str(e)); self.stop_scan()
     def _scan_refresh_resume(self):
         if not self.running:return
-        # A page transition invalidates the previous OCR snapshot. Re-capture
-        # all visible cards at the start of every cycle instead of reusing the
-        # first page's cached results.
+        returned = self._read_market_page_signature()
+        if returned is None or not page_return_observed(self.page_signature_before, returned):
+            self.progress.setText("Przerwano: nie potwierdzono powrotu do strony bazowej.")
+            self.log("Tryb ciągły zatrzymany — OCR nie potwierdził powrotu do poprzedniej strony; nie rozpoczynam kolejnego skanu.")
+            self.stop_scan(); return
+        # Only resume after both forward and backward page transitions have
+        # been observed in the actual visible listing content.
         self.card_results=None
+        self.page_signature_before=None
+        self.page_signature_next=None
         self.scan_cycles+=1; self.index=0
-        self.progress.setText(f"Cykl {self.scan_cycles}: ponowny odczyt siatki ofert.")
+        self.progress.setText(f"Cykl {self.scan_cycles}: powrót potwierdzony, ponowny odczyt siatki ofert.")
         self.move_to_slot(0)
         self.timer.start(max(500,int(self.delay.value()*1000)))
     def _prepare_card_scan(self):
