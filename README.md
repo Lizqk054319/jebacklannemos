@@ -7,7 +7,8 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 - Dark purple multi-tab desktop UI.
 - Consent prompt before full-desktop capture; OCR is processed locally.
 - Conservative automatic market-screen diagnostic using multiple text anchors and exclusions for inventory/chest/selling views.
-- Legacy scanner still requires manual market-grid calibration and reads hover tooltips. It is not yet the requested page-refresh scanner.
+- Guarded page-refresh loop: detects one red and one green candidate near the bottom of the desktop, asks for confirmation, clicks green then re-detects and clicks red; stops if the pair becomes ambiguous.
+- Legacy listing scanner still requires manual market-grid calibration and reads hover tooltips.
 - Listing parser for item, price, seller, enchantments, repairs and expiry where OCR can read them.
 - Filters for item name, maximum price, required enchantments and repair range.
 - Floating overlay with manually entered Roblox nickname, balance, purchase count and profit/loss text.
@@ -16,15 +17,15 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 
 ## Planned next stages
 
-1. Replace manual grid calibration with automatic detection of the market panel and page-navigation controls.
-2. Validate the green next-page and red previous-page controls from captured in-game screenshots; never click a color candidate without confidence checks.
+1. Validate the red/green page-button detector against real LIFESTEALPVP screenshots and tune it for the user's UI scale.
+2. Replace manual grid calibration with automatic detection of the market panel.
 3. Read visible listing cards and prices without moving the cursor over every item.
 4. Add per-item enchant, custom display-name and name-color matching.
 5. Add a cautious purchase flow only after the listing, selected item and green confirmation control can be distinguished reliably from the red Back control.
 
 ## Important limitations
 
-- The current full-screen diagnostic only identifies a likely market view. It does not yet identify the green next-page / red previous-page buttons or automate page refresh.
+- Page refresh is implemented as a guarded experimental feature, but its colour-based button detection has only synthetic unit-test coverage so far. It must be validated in the actual game before relying on it.
 - The legacy listing scanner still uses manual grid calibration and hover OCR.
 - Automatic purchasing and green-wool confirmation are not implemented. No purchase action is issued by the current build.
 - It uses ordinary visible UI interaction only. It does not inject code, inspect Roblox memory, use hidden RemoteEvents or bypass game protections.
@@ -36,7 +37,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 1. Start Roblox and open the LIFESTEALPVP market NPC screen.
 2. Open Kosa AutoMarket → **Skaner rynku** and click **AUTOMATYCZNIE WYKRYJ RYNEK**.
 3. On first use, approve screen capture. The desktop image is processed locally.
-4. Review the diagnostic result. The current scanner still needs the old grid setup; this is a known limitation, not the final intended workflow.
+4. In Skaner rynku, click TESTUJ WYKRYWANIE. If the detector reports one pair, START ODŚWIEŻANIA asks for confirmation and cycles green → red. Stop immediately if the detected pair looks wrong. The listing scanner still needs the old manual grid setup.
 
 ## Build and tests
 
