@@ -202,18 +202,29 @@ class App(QMainWindow):
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
     def _navigation_pair(self):
-        # Hide our own green START / red STOP controls before analysing the desktop.
-        was_visible=self.isVisible()
-        if was_visible:
-            self.hide(); QApplication.processEvents(); time.sleep(0.18)
+        # Hide both app windows so their purple/red UI cannot be mistaken for game controls.
+        was_main_visible=self.isVisible()
+        was_overlay_visible=self.overlay.isVisible()
+        if was_main_visible:
+            self.hide()
+        if was_overlay_visible:
+            self.overlay.hide()
+        QApplication.processEvents()
+        time.sleep(0.18)
         try:
             image,offset=capture_desktop()
             pair=detect_navigation_buttons(image)
-            if pair is not None and pair.confidence < 0.85: pair=None
+            if pair is not None and pair.confidence < 0.85:
+                pair=None
             return pair,offset
         finally:
-            if was_visible:
-                self.showNormal(); self.raise_(); self.activateWindow()
+            if was_main_visible:
+                self.showNormal()
+                self.raise_()
+                self.activateWindow()
+            if was_overlay_visible:
+                self.overlay.refresh()
+                self.overlay.show()
     def test_navigation_detection(self):
         if not self.ensure_screen_consent(): return
         try:

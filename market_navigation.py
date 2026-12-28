@@ -9,7 +9,7 @@ class ButtonPair:
     confidence: float
 def _components(image,kind):
     scale=2; im=image.convert("RGB").resize((max(1,image.width//scale),max(1,image.height//scale)))
-    w,h=im.size; px=im.load(); y0=int(h*.58); seen=bytearray(w*h); out=[]
+    w,h=im.size; px=im.load(); y0=int(h*.68); seen=bytearray(w*h); out=[]
     def ok(r,g,b): return (g>=105 and g>r*1.35 and g>b*1.12) if kind=="green" else (r>=115 and r>g*1.35 and r>b*1.25)
     for y in range(y0,h):
         for x in range(w):
