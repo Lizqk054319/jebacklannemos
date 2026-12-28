@@ -32,11 +32,11 @@ jobs:
           KOSA AUTOMARKET
           1. Extract the entire ZIP to a normal folder.
           2. Run KosaAutoMarket.exe.
-          3. In Roblox open the market, hover one listing.
-          4. In app Settings calibrate the tooltip rectangle.
-          5. Add a filter, run Test Region OCR, then Start Scanning.
-          Keep Tesseract-OCR folder next to the executable's internal bundle; it is packaged into the app.
-          This build observes a calibrated tooltip only. It does not navigate pages or buy items.
+          3. Open the market in Roblox.
+          4. In Kosa AutoMarket → Skaner rynku, select the full 9 × 4 listing grid.
+          5. Add item filters and enter your nickname/balance in Konto / overlay.
+          6. Press Start. The app hovers each visible slot and reads its tooltip. Use the floating STOP button to interrupt.
+          The app never clicks listings or purchase controls. Overlay account fields are user-entered.
           "@ | Set-Content dist\KosaAutoMarket\START-HERE.txt
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
