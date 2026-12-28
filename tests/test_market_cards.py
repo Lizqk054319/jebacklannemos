@@ -24,8 +24,8 @@ class VisibleCardTests(unittest.TestCase):
         ocr.return_value = {
             "text": ["Diamond", "Sword", "$500"],
             "conf": ["95", "94", "96"],
-            "left": [50, 200, 50], "top": [60, 60, 180],
-            "width": [140, 90, 80], "height": [30, 30, 30],
+            "left": [28, 130, 28], "top": [48, 48, 168],
+            "width": [100, 90, 70], "height": [30, 30, 30],
         }
         cards = read_visible_cards(image, (0, 0, 300, 160), columns=1, rows=1)
         self.assertEqual(len(cards), 1)
