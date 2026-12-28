@@ -498,7 +498,7 @@ class App(QMainWindow):
         if self.index<total:self.timer.start(100)
         else:self.scan_step()
     def process_listing(self,x):
-        key=(x.item.casefold(),x.price,x.seller,tuple(x.enchants),x.repairs)
+        key=(x.item.casefold(),x.price,x.seller,tuple(x.enchants),x.repairs,x.name_color)
         if key in self.seen:return
         self.seen.add(key); self.history.append({"time":time.strftime("%Y-%m-%d %H:%M:%S"),"item":x.item,"price":x.price,"seller":x.seller,"enchants":x.enchants,"repairs":x.repairs,"expires":x.expires,"raw_text":x.raw_text,"name_color":x.name_color}); self.history=self.history[-3000:]; write(HIST,self.history)
         good=[r for r in self.rules if r.get("enabled",True) and matches_rule(x,r)]
