@@ -10,6 +10,7 @@ from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr
 from market_navigation import detect_navigation_buttons
 from market_core import Listing,parse_tooltip,matches_rule,price_summary
 from market_cards import read_visible_cards
+from market_purchase import detect_purchase_dialog
 from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
 from market_enchants import CONFIRMED_ENCHANTS
@@ -84,6 +85,7 @@ class App(QMainWindow):
         b=QPushButton("ZAZNACZ RĘCZNIE"); b.clicked.connect(self.pick_grid)
         gridrow.addWidget(auto_grid); gridrow.addWidget(b); l.addLayout(gridrow)
         report_btn=QPushButton("ZAPISZ RAPORT DIAGNOSTYCZNY"); report_btn.clicked.connect(self.export_diagnostic_report); l.addWidget(report_btn)
+        purchase_diag=QPushButton("DIAGNOSTYKA EKRANU POTWIERDZENIA ZAKUPU"); purchase_diag.clicked.connect(self.test_purchase_dialog); l.addWidget(purchase_diag)
         form=QFormLayout(); self.cols=QSpinBox(); self.cols.setRange(1,18); self.cols.setValue(9); self.rows=QSpinBox(); self.rows.setRange(1,12); self.rows.setValue(4); self.delay=QDoubleSpinBox(); self.delay.setRange(.4,4); self.delay.setValue(1.0); self.delay.setSuffix(" s")
         form.addRow("Kolumny",self.cols); form.addRow("Rzędy",self.rows); form.addRow("Czas odczytu tooltipa",self.delay); l.addLayout(form); v.addWidget(f)
         rc,rl=self.card(); rl.addWidget(QLabel("AUTOMATYCZNE ODŚWIEŻANIE STRON"))
@@ -267,6 +269,23 @@ class App(QMainWindow):
         q = QImage(raw, preview.width, preview.height, preview.width*3, QImage.Format_RGB888).copy()
         self.preview.setPixmap(QPixmap.fromImage(q).scaled(self.preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
         self.tabs.setCurrentIndex(0)
+
+    def test_purchase_dialog(self):
+        if not self.ensure_screen_consent():
+            return
+        try:
+            image, offset = self._capture_game_desktop()
+            result = detect_purchase_dialog(image)
+            if result is None:
+                QMessageBox.warning(self, "Ekran zakupu nierozpoznany",
+                    "Nie potwierdzono jednocześnie tekstu „Potwierdź zakup”, tekstu „Wróć”, zielonej kontrolki po lewej i czerwonej po prawej. Niczego nie kliknięto.")
+                self.log("Diagnostyka zakupu: dialog niejednoznaczny; brak kliknięć.")
+                return
+            self.log(f"Dialog potwierdzenia rozpoznany ({result.confidence:.0%}); zielony {result.confirm.center}, czerwony {result.back.center}. Test tylko odczytał ekran.")
+            QMessageBox.information(self, "Dialog rozpoznany",
+                f"Potwierdź: {result.confirm.center}\nWróć: {result.back.center}\nPewność: {result.confidence:.0%}\n\nTo jest wyłącznie test rozpoznawania — nie wykonano zakupu.")
+        except Exception as e:
+            QMessageBox.warning(self, "Diagnostyka zakupu", str(e))
 
     def export_diagnostic_report(self):
         if not self.ensure_screen_consent():
