@@ -152,12 +152,33 @@ class App(QMainWindow):
         self.log("Zgoda na lokalną analizę obrazu ekranu zapisana.")
         return True
 
+    def _capture_game_desktop(self):
+        was_main_visible = self.isVisible()
+        was_overlay_visible = self.overlay.isVisible()
+        if was_main_visible:
+            self.hide()
+        if was_overlay_visible:
+            self.overlay.hide()
+        QApplication.processEvents()
+        time.sleep(0.18)
+        try:
+            return capture_desktop()
+        finally:
+            if was_main_visible:
+                self.showNormal()
+                self.raise_()
+                self.activateWindow()
+            if was_overlay_visible:
+                self.overlay.refresh()
+                self.overlay.show()
+
     def diagnose_market(self):
         if not self.ensure_screen_consent():
             return
         while True:
             try:
-                report = diagnose_desktop()
+                image, _ = self._capture_game_desktop()
+                report = analyse_market_screen(image)
                 anchors = ", ".join(report.anchors_found) or "brak"
                 excluded = ", ".join(report.excluded_ui_detected) or "brak"
                 details = (f"Ekran: {report.screen_width} × {report.screen_height}\n"
@@ -194,7 +215,7 @@ class App(QMainWindow):
         if not self.ensure_screen_consent():
             return
         try:
-            image, offset = capture_desktop()
+            image, offset = self._capture_game_desktop()
             report = analyse_market_screen(image)
             if not report.market_detected:
                 self.diag_status.setText("● NIE POTWIERDZONO RYNKU — automatyczna siatka nie zostanie ustawiona.")
@@ -240,8 +261,8 @@ class App(QMainWindow):
             payload["image_file"] = image_path.name
             json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
             QMessageBox.information(self, "Raport zapisany",
-                "Zapisano lokalny raport diagnostyczny:\\n" + str(folder) +
-                "\\n\\nRaport zawiera zrzut całego ekranu i pozycje OCR. Przed udostępnieniem sprawdź, czy nie widać prywatnych danych.")
+                "Zapisano lokalny raport diagnostyczny:\n" + str(folder) +
+                "\n\nRaport zawiera zrzut całego ekranu i pozycje OCR. Przed udostępnieniem sprawdź, czy nie widać prywatnych danych.")
             self.log("Zapisano raport diagnostyczny rynku w " + str(folder))
         except Exception as e:
             QMessageBox.warning(self, "Raport diagnostyczny", str(e))
@@ -256,7 +277,7 @@ class App(QMainWindow):
         if not self.ensure_screen_consent():
             return
         try:
-            im,_=capture_desktop(); im.thumbnail((1000,650)); raw=im.convert("RGB").tobytes(); q=QImage(raw,im.width,im.height,im.width*3,QImage.Format_RGB888).copy(); self.preview.setPixmap(QPixmap.fromImage(q).scaled(self.preview.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
+            im,_=self._capture_game_desktop(); im.thumbnail((1000,650)); raw=im.convert("RGB").tobytes(); q=QImage(raw,im.width,im.height,im.width*3,QImage.Format_RGB888).copy(); self.preview.setPixmap(QPixmap.fromImage(q).scaled(self.preview.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
             txt=ocr_image(im); found=any(x in txt.casefold() for x in ["market","rynek","najnowsze","najtańsze","najdroższe","sort"]); self.log("Podgląd przechwycony. "+("OCR widzi tekst rynku." if found else "Nie potwierdzono tekstu rynku w OCR."))
         except Exception as e:QMessageBox.warning(self,"Podgląd",str(e))
     def save_all(self):
