@@ -1,528 +1,198 @@
-import json, sys, time
+from __future__ import annotations
+import json,os,sys,time
 from pathlib import Path
-from statistics import median
+import pyautogui,pytesseract
+from PySide6.QtCore import Qt,QTimer,QRect,QPoint
+from PySide6.QtGui import QImage,QPixmap
+from PySide6.QtWidgets import *
+from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
+from market_core import parse_tooltip,matches_rule
 
-import pytesseract
-from PySide6.QtCore import QTimer, Qt, QRect, QPoint
-from PySide6.QtGui import QColor, QGuiApplication
-from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QLineEdit, QDoubleSpinBox, QTableWidget, QTableWidgetItem,
-    QHeaderView, QTabWidget, QPlainTextEdit, QSpinBox, QFileDialog,
-    QMessageBox, QAbstractItemView, QCheckBox, QRubberBand
-)
+DATA=Path(os.environ.get("APPDATA",Path.home()/"AppData"/"Roaming"))/"KosaAutoMarket"
+DATA.mkdir(parents=True,exist_ok=True)
+CFG=DATA/"settings.json"; HIST=DATA/"history.json"; BUYS=DATA/"purchases.json"
+BUNDLE=Path(getattr(sys,"_MEIPASS",Path(__file__).resolve().parent))
+TESS=BUNDLE/"Tesseract-OCR"/"tesseract.exe"
+if TESS.exists(): pytesseract.pytesseract.tesseract_cmd=str(TESS)
+BG="#0b0911"; PANEL="#17121f"; PURPLE="#a855f7"; TEXT="#f4efff"; MUTED="#a99db8"; GREEN="#4ade80"; RED="#fb7185"; YELLOW="#facc15"
 
-from market_core import parse_tooltip, matches_rule, price_summary, normalize_enchant
-from market_capture import ScreenRegion, read_region, save_region, load_region
+def read(path,default):
+    try:return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:return default
+def write(path,data): path.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
 
-BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-BUNDLED_TESSERACT = BUNDLE_DIR / "Tesseract-OCR" / "tesseract.exe"
-if BUNDLED_TESSERACT.exists():
-    pytesseract.pytesseract.tesseract_cmd = str(BUNDLED_TESSERACT)
+class Picker(QWidget):
+    def __init__(self,callback):
+        super().__init__(); self.callback=callback; self.origin=QPoint(); self.band=QRubberBand(QRubberBand.Rectangle,self)
+        from PySide6.QtGui import QGuiApplication
+        g=QGuiApplication.primaryScreen().geometry(); self.offset=(g.x(),g.y()); self.setGeometry(g)
+        self.setWindowFlags(Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint|Qt.Tool); self.setWindowOpacity(.3); self.setStyleSheet("background:#080610"); self.setCursor(Qt.CrossCursor); self.show(); self.raise_(); self.activateWindow()
+    def mousePressEvent(self,e):
+        if e.button()==Qt.LeftButton:self.origin=e.position().toPoint(); self.band.setGeometry(QRect(self.origin,self.origin)); self.band.show()
+    def mouseMoveEvent(self,e):
+        if self.band.isVisible():self.band.setGeometry(QRect(self.origin,e.position().toPoint()).normalized())
+    def mouseReleaseEvent(self,e):
+        r=self.band.geometry().normalized(); self.close(); self.callback(ScreenRegion(self.offset[0]+r.x(),self.offset[1]+r.y(),r.width(),r.height()) if r.width()>80 and r.height()>80 else None)
+    def keyPressEvent(self,e):
+        if e.key()==Qt.Key_Escape:self.close(); self.callback(None)
 
-DATA = Path.home() / "AppData" / "Roaming" / "KosaAutoMarket"
-DATA.mkdir(parents=True, exist_ok=True)
-CFG, HIST = DATA / "settings.json", DATA / "history.json"
-PURPLE, BG, TEXT, MUTED, GREEN, RED = "#a855f7", "#0c0b12", "#f3efff", "#a49ab5", "#55d68b", "#ff637d"
-
-
-def load(path, default):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
-        return default
-
-
-class RegionPicker(QWidget):
-    """Fullscreen drag-to-select overlay on the primary monitor."""
-    def __init__(self, callback):
-        super().__init__()
-        self.callback = callback
-        self.origin = QPoint()
-        self.rubber = QRubberBand(QRubberBand.Rectangle, self)
-        screen = QGuiApplication.primaryScreen()
-        self.screen_origin = screen.geometry().topLeft()
-        self.setGeometry(screen.geometry())
-        self.setWindowFlags(Qt.WindowStaysOnTopHint | Qt.FramelessWindowHint | Qt.Tool)
-        self.setWindowOpacity(0.30)
-        self.setStyleSheet("background:#111;")
-        self.setCursor(Qt.CrossCursor)
-        self.show()
-        self.raise_()
-        self.activateWindow()
-
-    def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Escape:
-            self.close()
-            self.callback(None)
-        else:
-            super().keyPressEvent(event)
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            self.origin = event.position().toPoint()
-            self.rubber.setGeometry(QRect(self.origin, self.origin))
-            self.rubber.show()
-
-    def mouseMoveEvent(self, event):
-        if self.rubber.isVisible():
-            self.rubber.setGeometry(QRect(self.origin, event.position().toPoint()).normalized())
-
-    def mouseReleaseEvent(self, event):
-        rect = self.rubber.geometry().normalized()
-        self.close()
-        if rect.width() >= 20 and rect.height() >= 20:
-            region = ScreenRegion(
-                self.screen_origin.x() + rect.x(),
-                self.screen_origin.y() + rect.y(),
-                rect.width(), rect.height()
-            )
-            self.callback(region)
-        else:
-            self.callback(None)
-
+class Overlay(QWidget):
+    def __init__(self,app):
+        super().__init__(); self.app=app; self.setWindowFlags(Qt.WindowStaysOnTopHint|Qt.Tool|Qt.FramelessWindowHint); self.setFixedWidth(255)
+        self.setStyleSheet(f"QWidget{{background:#171020;color:{TEXT};border:1px solid {PURPLE};border-radius:10px;font-family:Segoe UI}} QLabel{{padding:4px;border:0}} QPushButton{{background:#4b1f31;color:white;padding:7px;border:1px solid {RED};border-radius:6px}}")
+        v=QVBoxLayout(self); self.info=QLabel(); self.info.setWordWrap(True); v.addWidget(self.info); b=QPushButton("STOP SKANOWANIA"); b.clicked.connect(app.stop_scan); v.addWidget(b); self.refresh()
+    def refresh(self):
+        self.info.setText(f"KOSA • LIVE\nRoblox: {self.app.nick.text() or '—'}\nSaldo: {self.app.balance.text() or '—'}\nKupione: {len(self.app.buys)}\nBilans: {self.app.pnl.text() or '—'}\nSkaner: {'AKTYWNY' if self.app.running else 'STOP'}")
 
 class App(QMainWindow):
     def __init__(self):
-        super().__init__()
-        self.setWindowTitle("Kosa AutoMarket")
-        self.resize(1180, 780)
-        saved = load(CFG, {})
-        self.rules = saved.get("rules", [])
-        self.history = load(HIST, [])
-        self.region = load_region(CFG)
-        self.running = False
-        self.scans = 0
-        self.seen = set()
-        self.picker = None
-        self.setStyleSheet(
-            f"QWidget{{background:{BG};color:{TEXT};font-family:Segoe UI}} "
-            f"QPushButton{{background:#251b33;border:1px solid #49345f;border-radius:8px;padding:9px;color:white}} "
-            f"QPushButton:hover{{border:1px solid {PURPLE}}} "
-            "QLineEdit,QDoubleSpinBox,QSpinBox{background:#100e17;border:1px solid #49345f;border-radius:7px;padding:8px;color:white} "
-            "QTableWidget{background:#100e17;gridline-color:#30253f} "
-            "QHeaderView::section{background:#251b33;padding:8px} "
-            "QTabBar::tab{background:#211a2d;padding:10px 18px} "
-            "QTabBar::tab:selected{background:#49305f}"
-        )
-        root = QWidget()
-        self.setCentralWidget(root)
-        layout = QVBoxLayout(root)
-        layout.setContentsMargins(22, 18, 22, 18)
-        header = QHBoxLayout()
-        title = QLabel("KOSA AUTOMARKET")
-        title.setStyleSheet("font-size:25pt;font-weight:800;color:white")
-        header.addWidget(title)
-        header.addStretch()
-        self.status = QLabel("● WYMAGA KALIBRACJI")
-        self.status.setStyleSheet("color:#f4df59;font-weight:bold")
-        header.addWidget(self.status)
-        layout.addLayout(header)
-
-        self.tabs = QTabWidget()
-        layout.addWidget(self.tabs)
-        self._build_dashboard()
-        self._build_finder()
-        self._build_history()
-        self._build_settings(saved)
-
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.scan)
-        self.refresh_rules()
-        self.refresh_history()
-        self.check_ocr()
-        self.update_region_label()
-        self.logline("Aplikacja uruchomiona. Wybierz region tooltipa przed skanowaniem.")
-        foot = QLabel("TRYB OBSERWACJI — aplikacja nie klika i nie kupuje przedmiotów.")
-        foot.setStyleSheet("color:" + MUTED)
-        layout.addWidget(foot)
-
-    def table_style(self, table):
-        table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        table.verticalHeader().hide()
-        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-
-    def _build_dashboard(self):
-        page = QWidget()
-        v = QVBoxLayout(page)
-        row = QHBoxLayout()
-        self.start_button = QPushButton("START SKANOWANIA")
-        self.start_button.clicked.connect(self.toggle)
-        row.addWidget(self.start_button)
-        scan = QPushButton("SKANUJ TERAZ")
-        scan.clicked.connect(self.scan)
-        row.addWidget(scan)
-        test = QPushButton("TEST REGIONU OCR")
-        test.clicked.connect(self.test)
-        row.addWidget(test)
-        row.addStretch()
-        v.addLayout(row)
-        self.info = QLabel("Skanowanie działa wyłącznie na skalibrowanym obszarze tooltipa.")
-        v.addWidget(self.info)
-        self.deals = QTableWidget(0, 7)
-        self.deals.setHorizontalHeaderLabels(["PRZEDMIOT", "CENA", "SPRZEDAWCA", "ENCHANTY", "NAPRAWY", "WYGASA", "WYNIK"])
-        self.table_style(self.deals)
-        v.addWidget(self.deals)
-        self.log = QPlainTextEdit()
-        self.log.setReadOnly(True)
-        self.log.setMaximumHeight(125)
-        v.addWidget(self.log)
-        self.tabs.addTab(page, "Dashboard")
-
-    def _build_finder(self):
-        page = QWidget()
-        v = QVBoxLayout(page)
-        row = QHBoxLayout()
-        self.name = QLineEdit()
-        self.name.setPlaceholderText("Nazwa, np. Diamond Helmet")
-        self.limit = QDoubleSpinBox()
-        self.limit.setRange(0, 999999999)
-        self.limit.setPrefix("$ ")
-        self.limit.setValue(1000)
-        row.addWidget(self.name, 3)
-        row.addWidget(QLabel("Limit ceny"))
-        row.addWidget(self.limit)
-        v.addLayout(row)
-        row = QHBoxLayout()
-        self.enchants = QLineEdit()
-        self.enchants.setPlaceholderText("Wymagane enchanty, oddziel przecinkami, np. Protection IV, Mending")
-        row.addWidget(self.enchants, 3)
-        self.min_repairs = QSpinBox()
-        self.min_repairs.setRange(0, 999)
-        self.min_repairs.setSpecialValueText("min. napraw: dowolne")
-        self.max_repairs = QSpinBox()
-        self.max_repairs.setRange(0, 999)
-        self.max_repairs.setSpecialValueText("max. napraw: dowolne")
-        row.addWidget(self.min_repairs)
-        row.addWidget(self.max_repairs)
-        v.addLayout(row)
-        add = QPushButton("DODAJ FILTR")
-        add.clicked.connect(self.add_rule)
-        v.addWidget(add, alignment=Qt.AlignLeft)
-        self.rules_table = QTableWidget(0, 5)
-        self.rules_table.setHorizontalHeaderLabels(["PRZEDMIOT", "LIMIT", "ENCHANTY", "NAPRAWY MIN–MAX", "AKTYWNY"])
-        self.table_style(self.rules_table)
-        v.addWidget(self.rules_table)
-        row = QHBoxLayout()
-        remove = QPushButton("USUŃ ZAZNACZONY")
-        remove.clicked.connect(self.remove_rule)
-        toggle = QPushButton("WŁĄCZ / WYŁĄCZ")
-        toggle.clicked.connect(self.toggle_rule)
-        row.addWidget(remove)
-        row.addWidget(toggle)
-        row.addStretch()
-        v.addLayout(row)
-        self.tabs.addTab(page, "Item Finder")
-
-    def _build_history(self):
-        page = QWidget()
-        v = QVBoxLayout(page)
-        self.history_table = QTableWidget(0, 7)
-        self.history_table.setHorizontalHeaderLabels(["CZAS", "PRZEDMIOT", "CENA", "SPRZEDAWCA", "ENCHANTY", "NAPRAWY", "MEDIANA / PRÓBKI"])
-        self.table_style(self.history_table)
-        v.addWidget(self.history_table)
-        self.tabs.addTab(page, "Historia i ceny")
-
-    def _build_settings(self, saved):
-        page = QWidget()
-        v = QVBoxLayout(page)
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Interwał skanowania"))
-        self.interval = QSpinBox()
-        self.interval.setRange(2, 60)
-        self.interval.setValue(int(saved.get("interval", 5)))
-        self.interval.setSuffix(" s")
-        row.addWidget(self.interval)
-        row.addStretch()
-        v.addLayout(row)
-        self.region_label = QLabel()
-        self.region_label.setWordWrap(True)
-        v.addWidget(self.region_label)
-        calibrate = QPushButton("WYBIERZ OBSZAR TOOLTIPA NA EKRANIE")
-        calibrate.clicked.connect(self.calibrate)
-        v.addWidget(calibrate, alignment=Qt.AlignLeft)
-        clear = QPushButton("USUŃ KALIBRACJĘ")
-        clear.clicked.connect(self.clear_region)
-        v.addWidget(clear, alignment=Qt.AlignLeft)
-        self.tess = QLineEdit(saved.get("tesseract_path", ""))
-        self.tess.setPlaceholderText("Ścieżka do tesseract.exe (opcjonalnie)")
-        v.addWidget(self.tess)
-        choose = QPushButton("WSKAŻ TESSERACT.EXE")
-        choose.clicked.connect(self.choose_tess)
-        v.addWidget(choose, alignment=Qt.AlignLeft)
-        self.sound = QCheckBox("Sygnał dźwiękowy przy znalezieniu okazji")
-        self.sound.setChecked(saved.get("sound", True))
-        v.addWidget(self.sound)
-        save = QPushButton("ZAPISZ USTAWIENIA")
-        save.clicked.connect(self.save)
-        v.addWidget(save, alignment=Qt.AlignLeft)
-        self.ocr = QLabel("OCR: sprawdzanie...")
-        v.addWidget(self.ocr)
-        v.addStretch()
-        self.tabs.addTab(page, "Ustawienia")
-
-    def logline(self, message):
-        self.log.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {message}")
-
-    def update_region_label(self):
-        if self.region:
-            self.region_label.setText(
-                f"Region tooltipa: X={self.region.left}, Y={self.region.top}, "
-                f"W={self.region.width}, H={self.region.height}"
-            )
-            self.status.setText("● GOTOWY DO SKANOWANIA")
-            self.status.setStyleSheet("color:" + GREEN + ";font-weight:bold")
-        else:
-            self.region_label.setText("Brak kalibracji. Otwórz rynek, najedź na ofertę i zaznacz sam tooltip.")
-            self.status.setText("● WYMAGA KALIBRACJI")
-            self.status.setStyleSheet("color:#f4df59;font-weight:bold")
-
-    def calibrate(self):
-        self.stop_scanning()
-        self.hide()
-        QMessageBox.information(
-            None, "Kalibracja tooltipa",
-            "Po zamknięciu tego okna przeciągnij myszą prostokąt obejmujący CAŁY tooltip jednej oferty w Robloxie. "
-            "Nie zaznaczaj całego rynku. Naciśnij Esc, aby anulować."
-        )
-        self.picker = RegionPicker(self.on_region_selected)
-        self.picker.show()
-
-    def on_region_selected(self, region):
-        if region is not None:
-            self.region = region
-            save_region(CFG, region)
-            self.logline("Zapisano region tooltipa.")
-        else:
-            self.logline("Kalibracja anulowana.")
-        self.update_region_label()
-        self.show()
-        self.activateWindow()
-
-    def clear_region(self):
-        self.region = None
-        data = load(CFG, {})
-        data.pop("tooltip_region", None)
-        CFG.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        self.update_region_label()
-        self.logline("Usunięto kalibrację regionu.")
-
+        super().__init__(); self.cfg=read(CFG,{}); self.rules=self.cfg.get("rules",[]); self.history=read(HIST,[]); self.buys=read(BUYS,[])
+        try:self.grid=ScreenRegion.from_dict(self.cfg["market_grid"])
+        except Exception:self.grid=None
+        self.running=False; self.index=0; self.scanned=0; self.seen=set()
+        self.setWindowTitle("Kosa AutoMarket"); self.resize(1240,820); self.setMinimumSize(1000,680)
+        self.setStyleSheet(f"""QWidget{{background:{BG};color:{TEXT};font-family:Segoe UI}} QFrame#card{{background:{PANEL};border:1px solid #342642;border-radius:12px}} QPushButton{{background:#251b33;border:1px solid #49345f;border-radius:8px;padding:10px;color:white;font-weight:650}} QPushButton:hover{{border:1px solid {PURPLE}}} QPushButton#go{{background:{PURPLE};color:#160c20;border:0;font-weight:900}} QPushButton#stop{{background:#4b1f31;border:1px solid {RED}}} QLineEdit,QDoubleSpinBox,QSpinBox{{background:#100d17;border:1px solid #49345f;border-radius:7px;padding:8px;color:white}} QTabBar::tab{{background:#211a2d;padding:11px 18px}} QTabBar::tab:selected{{background:#49305f}} QTableWidget{{background:#100d17;gridline-color:#30253f}} QHeaderView::section{{background:#251b33;padding:8px}} QPlainTextEdit{{background:#100d17;border:1px solid #30253f;border-radius:7px}}""")
+        self.build(); self.timer=QTimer(self); self.timer.timeout.connect(self.scan_step); self.overlay=Overlay(self); self.restore(); self.refresh_tables(); self.check_ocr(); self.grid_status()
+    def card(self):
+        f=QFrame(); f.setObjectName("card"); l=QVBoxLayout(f); l.setContentsMargins(14,12,14,12); return f,l
+    def build(self):
+        root=QWidget(); self.setCentralWidget(root); out=QVBoxLayout(root); out.setContentsMargins(20,16,20,16)
+        h=QHBoxLayout(); title=QLabel("KOSA AUTOMARKET"); title.setStyleSheet("font-size:25px;font-weight:950;letter-spacing:2px"); h.addWidget(title); h.addStretch(); self.status=QLabel("● WYMAGA USTAWIENIA SIATKI"); self.status.setStyleSheet(f"color:{YELLOW};font-weight:bold"); h.addWidget(self.status); out.addLayout(h)
+        self.tabs=QTabWidget(); out.addWidget(self.tabs); self.make_dashboard(); self.make_scanner(); self.make_filters(); self.make_account(); self.make_history(); self.make_settings()
+    def make_dashboard(self):
+        p=QWidget(); v=QVBoxLayout(p); row=QHBoxLayout()
+        self.start=QPushButton("▶ START — SKANUJ CAŁY RYNEK"); self.start.setObjectName("go"); self.start.clicked.connect(self.start_scan)
+        self.stop=QPushButton("■ STOP"); self.stop.setObjectName("stop"); self.stop.clicked.connect(self.stop_scan); self.stop.setEnabled(False)
+        snap=QPushButton("PODGLĄD EKRANU"); snap.clicked.connect(self.preview_screen)
+        row.addWidget(self.start,3); row.addWidget(self.stop,1); row.addWidget(snap,1); v.addLayout(row)
+        self.progress=QLabel("Ustaw siatkę rynku, dodaj filtr i naciśnij START."); self.progress.setStyleSheet(f"color:{MUTED}"); v.addWidget(self.progress)
+        r=QHBoxLayout(); a,al=self.card(); al.addWidget(QLabel("PODGLĄD CAŁEGO EKRANU")); self.preview=QLabel("Kliknij PODGLĄD EKRANU."); self.preview.setAlignment(Qt.AlignCenter); self.preview.setMinimumSize(550,340); self.preview.setStyleSheet("background:#050409;border:1px dashed #49345f;border-radius:8px"); al.addWidget(self.preview,1)
+        b,bl=self.card(); bl.addWidget(QLabel("DZIENNIK")); self.logbox=QPlainTextEdit(); self.logbox.setReadOnly(True); bl.addWidget(self.logbox,1); r.addWidget(a,3); r.addWidget(b,2); v.addLayout(r,1); self.tabs.addTab(p,"Dashboard")
+    def make_scanner(self):
+        p=QWidget(); v=QVBoxLayout(p); title=QLabel("SKANOWANIE WIDOCZNEJ STRONY RYNKU"); title.setStyleSheet("font-size:18px;font-weight:900"); v.addWidget(title)
+        info=QLabel("Skaner przechodzi po slotach siatki 9 × 4, najeżdża kursorem na każdy przedmiot i odczytuje tooltip. Nie klika ofert ani przycisków zakupu."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
+        f,l=self.card(); self.grid_label=QLabel(); l.addWidget(self.grid_label); b=QPushButton("① ZAZNACZ SIATKĘ RYNKU 9 × 4"); b.setObjectName("go"); b.clicked.connect(self.pick_grid); l.addWidget(b)
+        form=QFormLayout(); self.cols=QSpinBox(); self.cols.setRange(1,18); self.cols.setValue(9); self.rows=QSpinBox(); self.rows.setRange(1,12); self.rows.setValue(4); self.delay=QDoubleSpinBox(); self.delay.setRange(.4,4); self.delay.setValue(1.0); self.delay.setSuffix(" s")
+        form.addRow("Kolumny",self.cols); form.addRow("Rzędy",self.rows); form.addRow("Czas odczytu tooltipa",self.delay); l.addLayout(form); v.addWidget(f)
+        note=QLabel("Otwórz rynek → zaznacz prostokąt po całej siatce ikon (bez dolnych przycisków). Podczas skanowania kursor sam przechodzi po ofertach. STOP zatrzymuje skanowanie."); note.setWordWrap(True); note.setStyleSheet("background:#21182c;border:1px solid #49345f;border-radius:9px;padding:12px"); v.addWidget(note); v.addStretch(); self.tabs.addTab(p,"Skaner rynku")
+    def make_filters(self):
+        p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DODAJ FILTR"))
+        row=QHBoxLayout(); self.item=QLineEdit(); self.item.setPlaceholderText("Np. Diamond Helmet"); self.limit=QDoubleSpinBox(); self.limit.setRange(0,999999999); self.limit.setValue(5000); self.limit.setPrefix("$ "); row.addWidget(self.item,3); row.addWidget(self.limit,1); l.addLayout(row)
+        self.enchants=QLineEdit(); self.enchants.setPlaceholderText("Enchanty, np. Protection IV, Mending"); l.addWidget(self.enchants)
+        row=QHBoxLayout(); self.minrep=QSpinBox(); self.minrep.setRange(0,999); self.minrep.setPrefix("Naprawy min: "); self.maxrep=QSpinBox(); self.maxrep.setRange(0,999); self.maxrep.setPrefix("Naprawy max: "); add=QPushButton("DODAJ FILTR"); add.clicked.connect(self.add_rule); row.addWidget(self.minrep); row.addWidget(self.maxrep); row.addWidget(add); l.addLayout(row); v.addWidget(f)
+        self.rules_table=QTableWidget(0,5); self.rules_table.setHorizontalHeaderLabels(["PRZEDMIOT","LIMIT","ENCHANTY","NAPRAWY","AKTYWNY"]); self.style_table(self.rules_table); v.addWidget(self.rules_table,1)
+        row=QHBoxLayout(); rm=QPushButton("USUŃ"); rm.clicked.connect(self.remove_rule); tg=QPushButton("WŁĄCZ / WYŁĄCZ"); tg.clicked.connect(self.toggle_rule); row.addWidget(rm); row.addWidget(tg); row.addStretch(); v.addLayout(row); self.tabs.addTab(p,"Filtry")
+    def make_account(self):
+        p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DANE DO OVERLAYA"))
+        note=QLabel("Nick i saldo wpisujesz ręcznie. Program nie loguje się na konto Roblox. Zakupy dopisujesz po potwierdzeniu w grze."); note.setWordWrap(True); note.setStyleSheet(f"color:{MUTED}"); l.addWidget(note)
+        form=QFormLayout(); self.nick=QLineEdit(); self.nick.setPlaceholderText("Nick Roblox"); self.balance=QLineEdit(); self.balance.setPlaceholderText("Np. 125.4k"); self.pnl=QLineEdit(); self.pnl.setPlaceholderText("Np. +12 500"); form.addRow("Nick",self.nick); form.addRow("Saldo",self.balance); form.addRow("Bilans",self.pnl); l.addLayout(form)
+        row=QHBoxLayout(); sv=QPushButton("ZAPISZ"); sv.clicked.connect(self.save_all); ov=QPushButton("POKAŻ / UKRYJ OVERLAY"); ov.clicked.connect(self.toggle_overlay); row.addWidget(sv); row.addWidget(ov); l.addLayout(row); v.addWidget(f)
+        f2,l2=self.card(); l2.addWidget(QLabel("DODAJ KUPIONY PRZEDMIOT")); row=QHBoxLayout(); self.buyname=QLineEdit(); self.buyname.setPlaceholderText("Nazwa przedmiotu"); self.buyprice=QDoubleSpinBox(); self.buyprice.setRange(0,999999999); self.buyprice.setPrefix("$ "); add=QPushButton("DODAJ"); add.clicked.connect(self.add_buy); row.addWidget(self.buyname,3); row.addWidget(self.buyprice,1); row.addWidget(add); l2.addLayout(row)
+        self.buytable=QTableWidget(0,3); self.buytable.setHorizontalHeaderLabels(["PRZEDMIOT","CENA","DATA"]); self.style_table(self.buytable); l2.addWidget(self.buytable); v.addWidget(f2,1); self.tabs.addTab(p,"Konto / overlay")
+    def make_history(self):
+        p=QWidget(); v=QVBoxLayout(p); self.histtable=QTableWidget(0,7); self.histtable.setHorizontalHeaderLabels(["CZAS","PRZEDMIOT","CENA","SPRZEDAWCA","ENCHANTY","NAPRAWY","WYGASA"]); self.style_table(self.histtable); v.addWidget(self.histtable); self.tabs.addTab(p,"Historia")
+    def make_settings(self):
+        p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("SILNIK OCR")); self.tesspath=QLineEdit(); self.tesspath.setPlaceholderText("Zostaw puste, jeśli OCR jest dołączony"); l.addWidget(self.tesspath)
+        row=QHBoxLayout(); ch=QPushButton("WSKAŻ TESSERACT.EXE"); ch.clicked.connect(self.choose_tess); test=QPushButton("TEST OCR"); test.clicked.connect(self.check_ocr); row.addWidget(ch); row.addWidget(test); l.addLayout(row); self.ocrlabel=QLabel(); l.addWidget(self.ocrlabel); v.addWidget(f)
+        self.sound=QCheckBox("Sygnał przy znalezieniu okazji"); self.sound.setChecked(True); v.addWidget(self.sound); sv=QPushButton("ZAPISZ USTAWIENIA"); sv.clicked.connect(self.save_all); v.addWidget(sv,alignment=Qt.AlignLeft); v.addStretch(); self.tabs.addTab(p,"Ustawienia")
+    def style_table(self,t):
+        t.setAlternatingRowColors(True); t.setSelectionBehavior(QTableWidget.SelectRows); t.setEditTriggers(QTableWidget.NoEditTriggers); t.verticalHeader().hide(); t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+    def restore(self):
+        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True))
+    def log(self,msg): self.logbox.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {msg}")
     def check_ocr(self):
         try:
-            if self.tess.text().strip():
-                pytesseract.pytesseract.tesseract_cmd = self.tess.text().strip()
-            version = pytesseract.get_tesseract_version()
-            self.ocr.setText("OCR: Tesseract " + str(version))
-            self.ocr.setStyleSheet("color:" + GREEN)
-        except Exception as exc:
-            self.ocr.setText("OCR niedostępny: zainstaluj Tesseract i wskaż plik tesseract.exe. " + str(exc))
-            self.ocr.setStyleSheet("color:" + RED)
-
+            if self.tesspath.text().strip():pytesseract.pytesseract.tesseract_cmd=self.tesspath.text().strip()
+            ver=pytesseract.get_tesseract_version(); self.ocrlabel.setText("OCR GOTOWY • Tesseract "+str(ver)); self.ocrlabel.setStyleSheet(f"color:{GREEN}"); return True
+        except Exception as e:self.ocrlabel.setText("OCR BŁĄD • "+str(e)); self.ocrlabel.setStyleSheet(f"color:{RED}"); return False
     def choose_tess(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Wybierz tesseract.exe", "", "Program (*.exe)")
-        if path:
-            self.tess.setText(path)
-            pytesseract.pytesseract.tesseract_cmd = path
-            self.check_ocr()
-
-    def save(self):
-        self.persist()
-        self.timer.setInterval(self.interval.value() * 1000)
-        self.check_ocr()
-        self.logline("Ustawienia zapisane.")
-
-    def persist(self):
-        data = load(CFG, {})
-        data.update({
-            "rules": self.rules,
-            "interval": self.interval.value(),
-            "tesseract_path": self.tess.text().strip(),
-            "sound": self.sound.isChecked(),
-        })
-        if self.region:
-            data["tooltip_region"] = self.region.as_dict()
-        CFG.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        self.refresh_rules()
-
-    def refresh_rules(self):
-        self.rules_table.setRowCount(0)
-        for rule in self.rules:
-            row = self.rules_table.rowCount()
-            self.rules_table.insertRow(row)
-            repair_range = f"{rule.get('min_repairs') if rule.get('min_repairs') is not None else '—'}–{rule.get('max_repairs') if rule.get('max_repairs') is not None else '—'}"
-            values = [rule.get("item", ""), f"$ {rule.get('limit', 0):,.2f}",
-                      ", ".join(rule.get("enchants", [])), repair_range,
-                      "TAK" if rule.get("enabled", True) else "NIE"]
-            for col, value in enumerate(values):
-                self.rules_table.setItem(row, col, QTableWidgetItem(str(value)))
-
-    def refresh_history(self):
-        self.history_table.setRowCount(0)
-        parsed = []
-        for entry in self.history:
-            parsed.append(parse_tooltip(entry.get("raw_text", "")))
-        summaries = price_summary(parsed)
-        for entry in reversed(self.history[-500:]):
-            listing = parse_tooltip(entry.get("raw_text", ""))
-            key = (listing.item.casefold(), tuple(sorted(
-                normalize_enchant(x) for x in listing.enchants
-            )), listing.repairs)
-            summary = summaries.get(key)
-            market = f"$ {summary['median']:,.2f} / {summary['count']}" if summary else "za mało danych"
-            row = self.history_table.rowCount()
-            self.history_table.insertRow(row)
-            values = [entry.get("time", ""), entry.get("item", ""),
-                      f"$ {entry.get('price', 0):,.2f}", entry.get("seller", ""),
-                      ", ".join(entry.get("enchants", [])), str(entry.get("repairs", "—")), market]
-            for col, value in enumerate(values):
-                self.history_table.setItem(row, col, QTableWidgetItem(str(value)))
-
+        p,_=QFileDialog.getOpenFileName(self,"Wybierz tesseract.exe","","Program (*.exe)")
+        if p:self.tesspath.setText(p); self.check_ocr()
+    def grid_status(self):
+        self.grid_label.setText("SIATKA USTAWIONA" if self.grid else "BRAK SIATKI — zaznacz obszar rynku")
+        self.grid_label.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:bold")
+        self.status.setText("● GOTOWY DO SKANOWANIA" if self.grid else "● WYMAGA USTAWIENIA SIATKI"); self.status.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:bold")
+    def pick_grid(self):
+        self.hide(); QMessageBox.information(None,"Zaznacz rynek","Otwórz rynek w Robloxie. Po zamknięciu komunikatu przeciągnij prostokąt po całej siatce ofert — bez dolnych przycisków. Esc anuluje.")
+        self.picker=Picker(self.grid_picked)
+    def grid_picked(self,r):
+        if r:self.grid=r; self.cfg["market_grid"]=r.as_dict(); self.save_all(); self.log("Zapisano siatkę rynku.")
+        self.showNormal(); self.raise_(); self.activateWindow(); self.grid_status()
+    def preview_screen(self):
+        try:
+            im,_=capture_desktop(); im.thumbnail((1000,650)); raw=im.convert("RGB").tobytes(); q=QImage(raw,im.width,im.height,im.width*3,QImage.Format_RGB888).copy(); self.preview.setPixmap(QPixmap.fromImage(q).scaled(self.preview.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
+            txt=ocr_image(im); found=any(x in txt.casefold() for x in ["market","rynek","najnowsze","najtańsze","najdroższe","sort"]); self.log("Podgląd przechwycony. "+("OCR widzi tekst rynku." if found else "Nie potwierdzono tekstu rynku w OCR."))
+        except Exception as e:QMessageBox.warning(self,"Podgląd",str(e))
+    def save_all(self):
+        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"rules":self.rules})
+        if self.grid:self.cfg["market_grid"]=self.grid.as_dict()
+        write(CFG,self.cfg)
+        if hasattr(self,"overlay"):self.overlay.refresh()
+    def start_scan(self):
+        if not self.grid:QMessageBox.warning(self,"Brak siatki","Najpierw zaznacz siatkę rynku w zakładce Skaner rynku."); self.tabs.setCurrentIndex(1); return
+        if not self.rules:QMessageBox.warning(self,"Brak filtrów","Dodaj przynajmniej jeden filtr w zakładce Filtry."); self.tabs.setCurrentIndex(2); return
+        if not self.check_ocr():return
+        self.running=True; self.index=0; self.scanned=0; self.start.setEnabled(False); self.stop.setEnabled(True); self.status.setText("● SKANOWANIE"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold")
+        self.overlay.refresh(); self.overlay.show(); self.overlay.move(20,80); self.hide(); self.timer.start(max(500,int(self.delay.value()*1000))); self.scan_step()
+    def stop_scan(self):
+        if not self.running:return
+        self.running=False; self.timer.stop(); self.start.setEnabled(True); self.stop.setEnabled(False); self.overlay.hide(); self.showNormal(); self.raise_(); self.activateWindow()
+        self.status.setText("● ZATRZYMANO"); self.status.setStyleSheet(f"color:{YELLOW};font-weight:bold"); self.progress.setText(f"Zatrzymano po {self.index} slotach."); self.log("Skanowanie zatrzymane.")
+    def scan_step(self):
+        if not self.running:return
+        cols=self.cols.value(); rows=self.rows.value(); total=cols*rows
+        if self.index>=total:
+            self.running=False; self.timer.stop(); self.start.setEnabled(True); self.stop.setEnabled(False); self.overlay.hide(); self.showNormal(); self.raise_(); self.activateWindow()
+            self.status.setText("● ZAKOŃCZONO"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold"); self.progress.setText(f"Zakończono: {self.scanned}/{total} slotów."); self.log("Skanowanie strony zakończone."); return
+        i=self.index; x=self.grid.left+int((i%cols+.5)*self.grid.width/cols); y=self.grid.top+int((i//cols+.5)*self.grid.height/rows)
+        try:
+            pyautogui.moveTo(x,y,duration=.08); txt=ocr_image(capture_tooltip_near(x,y)); item=parse_tooltip(txt); self.scanned+=1
+            self.progress.setText(f"Slot {i+1}/{total} • {item.item or 'tooltip nieczytelny'}")
+            if item.item and item.price is not None:self.process_listing(item)
+            elif i==0 or (i+1)%9==0:self.log(f"Slot {i+1}: OCR nie odczytał oferty. {' / '.join(txt.splitlines()[:3])[:150]}")
+        except Exception as e:self.log(f"Błąd slotu {i+1}: {e}")
+        self.index+=1; self.overlay.refresh()
+    def process_listing(self,x):
+        key=(x.item.casefold(),x.price,x.seller,tuple(x.enchants),x.repairs)
+        if key in self.seen:return
+        self.seen.add(key); self.history.append({"time":time.strftime("%Y-%m-%d %H:%M:%S"),"item":x.item,"price":x.price,"seller":x.seller,"enchants":x.enchants,"repairs":x.repairs,"expires":x.expires,"raw_text":x.raw_text}); self.history=self.history[-3000:]; write(HIST,self.history)
+        good=[r for r in self.rules if r.get("enabled",True) and matches_rule(x,r)]
+        if good:self.log(f"OKAZJA: {x.item} • {x.price:g} • {x.seller or 'sprzedawca?'}"); QApplication.beep() if self.sound.isChecked() else None
+        self.refresh_tables()
     def add_rule(self):
-        item = self.name.text().strip()
-        if not item:
-            QMessageBox.warning(self, "Brak nazwy", "Wpisz nazwę przedmiotu.")
-            return
-        if any(rule.get("item", "").casefold() == item.casefold() for rule in self.rules):
-            QMessageBox.information(self, "Istnieje", "Ten filtr już istnieje.")
-            return
-        enchants = [x.strip() for x in self.enchants.text().split(",") if x.strip()]
-        min_repairs = self.min_repairs.value() if self.min_repairs.value() > 0 else None
-        max_repairs = self.max_repairs.value() if self.max_repairs.value() > 0 else None
-        self.rules.append({
-            "item": item, "limit": self.limit.value(), "enchants": enchants,
-            "min_repairs": min_repairs, "max_repairs": max_repairs, "enabled": True
-        })
-        self.name.clear()
-        self.enchants.clear()
-        self.persist()
-        self.logline("Dodano filtr: " + item)
-
+        name=self.item.text().strip()
+        if not name:QMessageBox.warning(self,"Filtr","Wpisz nazwę przedmiotu."); return
+        self.rules.append({"item":name,"limit":self.limit.value(),"enchants":[x.strip() for x in self.enchants.text().split(",") if x.strip()],"min_repairs":self.minrep.value() or None,"max_repairs":self.maxrep.value() or None,"enabled":True}); self.item.clear(); self.enchants.clear(); self.save_all(); self.refresh_tables()
     def remove_rule(self):
-        row = self.rules_table.currentRow()
-        if row >= 0:
-            self.rules.pop(row)
-            self.persist()
-
+        r=self.rules_table.currentRow()
+        if r>=0:self.rules.pop(r); self.save_all(); self.refresh_tables()
     def toggle_rule(self):
-        row = self.rules_table.currentRow()
-        if row >= 0:
-            self.rules[row]["enabled"] = not self.rules[row].get("enabled", True)
-            self.persist()
+        r=self.rules_table.currentRow()
+        if r>=0:self.rules[r]["enabled"]=not self.rules[r].get("enabled",True); self.save_all(); self.refresh_tables()
+    def add_buy(self):
+        if not self.buyname.text().strip():return
+        self.buys.append({"item":self.buyname.text().strip(),"price":self.buyprice.value(),"time":time.strftime("%Y-%m-%d %H:%M")}); write(BUYS,self.buys); self.buyname.clear(); self.refresh_tables(); self.overlay.refresh()
+    def toggle_overlay(self):
+        self.save_all()
+        if self.overlay.isVisible():self.overlay.hide()
+        else:self.overlay.refresh(); self.overlay.show(); self.overlay.move(20,80)
+    def refresh_tables(self):
+        self.rules_table.setRowCount(0)
+        for r in self.rules:
+            i=self.rules_table.rowCount(); self.rules_table.insertRow(i); vals=[r.get("item",""),r.get("limit",""),", ".join(r.get("enchants",[])),f"{r.get('min_repairs') or '—'}–{r.get('max_repairs') or '—'}","TAK" if r.get("enabled",True) else "NIE"]
+            for c,x in enumerate(vals):self.rules_table.setItem(i,c,QTableWidgetItem(str(x)))
+        self.histtable.setRowCount(0)
+        for r in reversed(self.history[-500:]):
+            i=self.histtable.rowCount(); self.histtable.insertRow(i); vals=[r.get("time",""),r.get("item",""),r.get("price",""),r.get("seller",""),", ".join(r.get("enchants",[])),r.get("repairs","—"),r.get("expires","")]
+            for c,x in enumerate(vals):self.histtable.setItem(i,c,QTableWidgetItem(str(x)))
+        self.buytable.setRowCount(0)
+        for r in reversed(self.buys[-200:]):
+            i=self.buytable.rowCount(); self.buytable.insertRow(i)
+            for c,x in enumerate([r.get("item",""),r.get("price",""),r.get("time","")]):self.buytable.setItem(i,c,QTableWidgetItem(str(x)))
+    def closeEvent(self,e):
+        if self.running:self.stop_scan()
+        self.save_all(); e.accept()
 
-    def stop_scanning(self):
-        self.timer.stop()
-        self.running = False
-        self.start_button.setText("START SKANOWANIA")
-
-    def toggle(self):
-        if self.running:
-            self.stop_scanning()
-            self.status.setText("● WSTRZYMANO")
-            return
-        if not self.region:
-            QMessageBox.warning(self, "Brak kalibracji", "Najpierw wybierz obszar tooltipa w Ustawieniach.")
-            self.tabs.setCurrentIndex(3)
-            return
-        if not self.rules:
-            QMessageBox.warning(self, "Brak filtrów", "Dodaj co najmniej jeden filtr przed skanowaniem.")
-            self.tabs.setCurrentIndex(1)
-            return
-        try:
-            if self.tess.text().strip():
-                pytesseract.pytesseract.tesseract_cmd = self.tess.text().strip()
-            pytesseract.get_tesseract_version()
-        except Exception as exc:
-            QMessageBox.critical(self, "Brak Tesseract OCR", str(exc))
-            return
-        self.running = True
-        self.start_button.setText("STOP")
-        self.status.setText("● SKANUJE")
-        self.status.setStyleSheet("color:" + GREEN + ";font-weight:bold")
-        self.timer.start(self.interval.value() * 1000)
-        self.scan()
-
-    def scan(self):
-        if not self.region:
-            return
-        try:
-            _, text = read_region(self.region)
-            self.scans += 1
-            listing = parse_tooltip(text)
-            self.info.setText(
-                f"Skan {self.scans} • {len(text)} znaków • "
-                f"Oferta: {listing.item or 'nie rozpoznano'} • {time.strftime('%H:%M:%S')}"
-            )
-            if not listing.item or listing.price is None:
-                self.logline("Tooltip nie zawiera rozpoznawalnej nazwy i jawnej ceny.")
-                return
-            matched = False
-            for rule in self.rules:
-                if rule.get("enabled", True) and matches_rule(listing, rule):
-                    matched = True
-                    key = (listing.item.casefold(), listing.price, listing.seller,
-                           tuple(listing.enchants), listing.repairs)
-                    if key not in self.seen:
-                        self.seen.add(key)
-                        self.add_deal(listing, rule)
-            if not matched:
-                self.logline(f"Odczytano: {listing.item} za {listing.price:g}; brak pasującego filtra.")
-        except Exception as exc:
-            self.logline("Błąd skanowania: " + str(exc))
-
-    def add_deal(self, listing, rule):
-        entry = {
-            "time": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "item": listing.item, "price": listing.price, "limit": rule["limit"],
-            "seller": listing.seller, "enchants": listing.enchants,
-            "repairs": listing.repairs, "expires": listing.expires,
-            "raw_text": listing.raw_text
-        }
-        self.history.append(entry)
-        self.history = self.history[-2000:]
-        HIST.write_text(json.dumps(self.history, indent=2, ensure_ascii=False), encoding="utf-8")
-        row = self.deals.rowCount()
-        self.deals.insertRow(row)
-        values = [listing.item, f"$ {listing.price:,.2f}", listing.seller,
-                  ", ".join(listing.enchants), str(listing.repairs if listing.repairs is not None else "—"),
-                  listing.expires, "PONIŻEJ LIMITU"]
-        for col, value in enumerate(values):
-            cell = QTableWidgetItem(str(value))
-            if col == 6:
-                cell.setForeground(QColor(GREEN))
-            self.deals.setItem(row, col, cell)
-        self.refresh_history()
-        self.logline(f"OKAZJA: {listing.item} — $ {listing.price:,.2f}")
-        if self.sound.isChecked():
-            QApplication.beep()
-
-    def test(self):
-        if not self.region:
-            QMessageBox.warning(self, "Brak regionu", "Najpierw skalibruj obszar tooltipa.")
-            return
-        try:
-            image, text = read_region(self.region)
-            image_path = DATA / "last_tooltip_capture.png"
-            image.save(image_path)
-            listing = parse_tooltip(text)
-            QMessageBox.information(
-                self, "Test OCR",
-                f"Zapisano podgląd: {image_path}\n\n"
-                f"Przedmiot: {listing.item or '—'}\nCena: {listing.price if listing.price is not None else '—'}\n"
-                f"Sprzedawca: {listing.seller or '—'}\nNaprawy: {listing.repairs if listing.repairs is not None else '—'}\n"
-                f"Enchanty: {', '.join(listing.enchants) or '—'}\n\n"
-                f"Surowy OCR:\n{text[:2500] or 'Nie wykryto tekstu.'}"
-            )
-        except Exception as exc:
-            QMessageBox.critical(self, "Test OCR", str(exc))
-
-    def closeEvent(self, event):
-        self.timer.stop()
-        event.accept()
-
-
-if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    window = App()
-    window.show()
-    sys.exit(app.exec())
+def main():
+    app=QApplication(sys.argv); w=App(); w.show(); sys.exit(app.exec())
+if __name__=="__main__":main()
