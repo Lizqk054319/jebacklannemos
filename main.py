@@ -7,6 +7,7 @@ from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
 from market_core import parse_tooltip,matches_rule
+from market_vision import diagnose_desktop
 
 DATA=Path(os.environ.get("APPDATA",Path.home()/"AppData"/"Roaming"))/"KosaAutoMarket"
 DATA.mkdir(parents=True,exist_ok=True)
@@ -70,7 +71,9 @@ class App(QMainWindow):
         b,bl=self.card(); bl.addWidget(QLabel("DZIENNIK")); self.logbox=QPlainTextEdit(); self.logbox.setReadOnly(True); bl.addWidget(self.logbox,1); r.addWidget(a,3); r.addWidget(b,2); v.addLayout(r,1); self.tabs.addTab(p,"Dashboard")
     def make_scanner(self):
         p=QWidget(); v=QVBoxLayout(p); title=QLabel("SKANOWANIE WIDOCZNEJ STRONY RYNKU"); title.setStyleSheet("font-size:18px;font-weight:900"); v.addWidget(title)
-        info=QLabel("Skaner przechodzi po slotach siatki 9 × 4, najeżdża kursorem na każdy przedmiot i odczytuje tooltip. Nie klika ofert ani przycisków zakupu."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
+        info=QLabel("NOWE: automatyczna diagnostyka całego ekranu bez ręcznego zaznaczania. Otwórz rynek w Robloxie i uruchom test."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
+        diag=QPushButton("① AUTOMATYCZNIE WYKRYJ RYNEK"); diag.setObjectName("go"); diag.clicked.connect(self.diagnose_market); v.addWidget(diag)
+        self.diag_status=QLabel("Diagnostyka nieuruchomiona."); self.diag_status.setWordWrap(True); v.addWidget(self.diag_status)
         f,l=self.card(); self.grid_label=QLabel(); l.addWidget(self.grid_label); b=QPushButton("① ZAZNACZ SIATKĘ RYNKU 9 × 4"); b.setObjectName("go"); b.clicked.connect(self.pick_grid); l.addWidget(b)
         form=QFormLayout(); self.cols=QSpinBox(); self.cols.setRange(1,18); self.cols.setValue(9); self.rows=QSpinBox(); self.rows.setRange(1,12); self.rows.setValue(4); self.delay=QDoubleSpinBox(); self.delay.setRange(.4,4); self.delay.setValue(1.0); self.delay.setSuffix(" s")
         form.addRow("Kolumny",self.cols); form.addRow("Rzędy",self.rows); form.addRow("Czas odczytu tooltipa",self.delay); l.addLayout(form); v.addWidget(f)
@@ -112,6 +115,51 @@ class App(QMainWindow):
         self.grid_label.setText("SIATKA USTAWIONA" if self.grid else "BRAK SIATKI — zaznacz obszar rynku")
         self.grid_label.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:bold")
         self.status.setText("● GOTOWY DO SKANOWANIA" if self.grid else "● WYMAGA USTAWIENIA SIATKI"); self.status.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:bold")
+    def diagnose_market(self):
+        if not self.cfg.get("screen_capture_consent", False):
+            answer=QMessageBox.question(self, "Zgoda na podgląd ekranu",
+                "Aplikacja przechwyci obraz wszystkich monitorów i przeanalizuje go lokalnie przez OCR, aby znaleźć rynek Roblox. Obraz nie jest wysyłany na serwer. Czy wyrażasz zgodę?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if answer != QMessageBox.Yes:
+                self.log("Użytkownik nie wyraził zgody na przechwytywanie ekranu.")
+                return
+            self.cfg["screen_capture_consent"] = True
+            self.save_all()
+        while True:
+            try:
+                report = diagnose_desktop()
+                anchors = ", ".join(report.anchors_found) or "brak"
+                excluded = ", ".join(report.excluded_ui_detected) or "brak"
+                details = (f"Ekran: {report.screen_width} × {report.screen_height}\n"
+                    f"Monitory: {report.monitor_count}\n"
+                    f"Punkty diagnostyczne: {report.market_score}\n"
+                    f"Rozpoznane elementy rynku: {anchors}\n"
+                    f"Wykluczone elementy: {excluded}\n\n{report.message}")
+                if report.market_detected:
+                    self.diag_status.setText("● WYKRYTO PRAWDOPODOBNY RYNEK — przyciski nawigacji nie są jeszcze zweryfikowane.")
+                    self.diag_status.setStyleSheet(f"color:{GREEN};font-weight:bold")
+                    self.status.setText("● DIAGNOSTYKA RYNKU OK")
+                    self.status.setStyleSheet(f"color:{GREEN};font-weight:bold")
+                    self.log("Diagnostyka: rynek rozpoznany; przyciski nawigacji wymagają osobnej weryfikacji.")
+                    box=QMessageBox(self); box.setWindowTitle("Diagnostyka — sukces"); box.setIcon(QMessageBox.Information); box.setText(details)
+                else:
+                    self.diag_status.setText("● NIE ROZPOZNANO RYNKU — otwórz rynek NPC i spróbuj ponownie.")
+                    self.diag_status.setStyleSheet(f"color:{RED};font-weight:bold")
+                    self.log("Diagnostyka: nie potwierdzono rynku.")
+                    box=QMessageBox(self); box.setWindowTitle("Diagnostyka — niepowodzenie"); box.setIcon(QMessageBox.Warning); box.setText(details)
+                retry=box.addButton("SPRÓBUJ PONOWNIE", QMessageBox.AcceptRole)
+                box.addButton("ZAMKNIJ", QMessageBox.RejectRole)
+                box.exec()
+                if box.clickedButton() is retry:
+                    continue
+                break
+            except Exception as e:
+                self.diag_status.setText("● BŁĄD DIAGNOSTYKI: " + str(e))
+                self.diag_status.setStyleSheet(f"color:{RED};font-weight:bold")
+                self.log("Błąd diagnostyki: " + str(e))
+                QMessageBox.critical(self, "Błąd diagnostyki", str(e))
+                break
+
     def pick_grid(self):
         self.hide(); QMessageBox.information(None,"Zaznacz rynek","Otwórz rynek w Robloxie. Po zamknięciu komunikatu przeciągnij prostokąt po całej siatce ofert — bez dolnych przycisków. Esc anuluje.")
         self.picker=Picker(self.grid_picked)
