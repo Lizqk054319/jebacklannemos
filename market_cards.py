@@ -26,6 +26,9 @@ class CardWord:
     top: int
     width: int
     height: int
+    block_num: int = 0
+    par_num: int = 0
+    line_num: int = 0
 
 
 @dataclass(frozen=True)
@@ -55,13 +58,18 @@ _PRICE_LINE = re.compile(r"(?i)(?:\$\s*)?\d+(?:[.,]\d+)?\s*[kmb]?\b")
 
 def _line_groups(words: list[CardWord]) -> list[list[CardWord]]:
     groups: dict[tuple[int, int, int], list[CardWord]] = {}
-    for word in words:
-        # Tesseract line identifiers are not retained by CardWord; cluster by
-        # vertical centre to tolerate different font sizes within one card.
-        center = word.top + word.height / 2
-        key = round(center / max(8, word.height * 0.75))
-        groups.setdefault((key, 0, 0), []).append(word)
-    return [sorted(group, key=lambda x: x.left) for _, group in sorted(groups.items())]
+    if any(word.line_num for word in words):
+        for word in words:
+            key = (word.block_num, word.par_num, word.line_num)
+            groups.setdefault(key, []).append(word)
+    else:
+        # Fallback for OCR engines/mocks without line metadata.
+        for word in words:
+            center = word.top + word.height / 2
+            key = (round(center / max(8, word.height * 0.75)), 0, 0)
+            groups.setdefault(key, []).append(word)
+    return [sorted(group, key=lambda x: x.left) for _, group in sorted(groups.items(),
+            key=lambda item: min(word.top for word in item[1]))]
 
 
 def _color_name(image: Image.Image, box: tuple[int, int, int, int]) -> str:
@@ -138,7 +146,10 @@ def read_visible_cards(
                     max(0, int(data["left"][i] / scale) + pad_x),
                     max(0, int(data["top"][i] / scale) + pad_y),
                     max(1, int(data["width"][i] / scale)),
-                    max(1, int(data["height"][i] / scale))))
+                    max(1, int(data["height"][i] / scale)),
+                    int(data.get("block_num", [0] * len(data["text"]))[i]),
+                    int(data.get("par_num", [0] * len(data["text"]))[i]),
+                    int(data.get("line_num", [0] * len(data["text"]))[i]))
 
             lines = _line_groups(words)
             line_texts = [" ".join(w.text for w in line).strip() for line in lines]
