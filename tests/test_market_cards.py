@@ -33,6 +33,21 @@ class VisibleCardTests(unittest.TestCase):
         self.assertEqual(cards[0].price, 500)
         self.assertEqual(cards[0].title_color, "red")
 
+    @patch("market_cards.pytesseract.image_to_data")
+    def test_combat_stat_is_not_mistaken_for_price(self, ocr):
+        image = Image.new("RGB", (300, 160), "#15121b")
+        ocr.return_value = {
+            "text": ["Diamond", "Sword", "Attack", "Damage", "9"],
+            "conf": ["95", "94", "95", "95", "96"],
+            "left": [28, 130, 28, 130, 245],
+            "top": [48, 48, 110, 110, 110],
+            "width": [100, 90, 100, 100, 20],
+            "height": [30, 30, 30, 30, 30],
+        }
+        cards = read_visible_cards(image, (0, 0, 300, 160), columns=1, rows=1)
+        self.assertEqual(cards[0].item, "Diamond Sword")
+        self.assertIsNone(cards[0].price)
+
 
 if __name__ == "__main__":
     unittest.main()
