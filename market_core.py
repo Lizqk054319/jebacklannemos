@@ -97,7 +97,10 @@ def matches_rule(listing: Listing, rule: dict) -> bool:
     chromatic = {"red", "green", "blue", "yellow", "purple"}
     if rule.get("ignore_named", True) and listing.name_color in chromatic:
         return False
-    if rule.get("name_color") and listing.name_color != rule["name_color"]:
+    wanted_color = rule.get("name_color")
+    if wanted_color == "neutral" and listing.name_color in chromatic:
+        return False
+    if wanted_color and wanted_color != "neutral" and listing.name_color != wanted_color:
         return False
     wanted = [normalize_enchant(x) for x in rule.get("enchants", [])]
     actual = [normalize_enchant(x) for x in listing.enchants]
