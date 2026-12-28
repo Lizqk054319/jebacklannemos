@@ -63,22 +63,22 @@ class App(QMainWindow):
         self.tabs=QTabWidget(); out.addWidget(self.tabs); self.make_dashboard(); self.make_scanner(); self.make_filters(); self.make_account(); self.make_history(); self.make_settings()
     def make_dashboard(self):
         p=QWidget(); v=QVBoxLayout(p); row=QHBoxLayout()
-        self.start=QPushButton("▶ START — SKANUJ CAŁY RYNEK"); self.start.setObjectName("go"); self.start.clicked.connect(self.start_scan)
+        self.start=QPushButton("▶ START — SKANUJ USTAWIONĄ SIATKĘ"); self.start.setObjectName("go"); self.start.clicked.connect(self.start_scan)
         self.stop=QPushButton("■ STOP"); self.stop.setObjectName("stop"); self.stop.clicked.connect(self.stop_scan); self.stop.setEnabled(False)
         snap=QPushButton("PODGLĄD EKRANU"); snap.clicked.connect(self.preview_screen)
         row.addWidget(self.start,3); row.addWidget(self.stop,1); row.addWidget(snap,1); v.addLayout(row)
-        self.progress=QLabel("Ustaw siatkę rynku, dodaj filtr i naciśnij START."); self.progress.setStyleSheet(f"color:{MUTED}"); v.addWidget(self.progress)
+        self.progress=QLabel("Najpierw uruchom automatyczną diagnostykę ekranu. Uwaga: obecny odczyt ofert nadal wymaga ustawionej siatki."); self.progress.setStyleSheet(f"color:{MUTED}"); v.addWidget(self.progress)
         r=QHBoxLayout(); a,al=self.card(); al.addWidget(QLabel("PODGLĄD CAŁEGO EKRANU")); self.preview=QLabel("Kliknij PODGLĄD EKRANU."); self.preview.setAlignment(Qt.AlignCenter); self.preview.setMinimumSize(550,340); self.preview.setStyleSheet("background:#050409;border:1px dashed #49345f;border-radius:8px"); al.addWidget(self.preview,1)
         b,bl=self.card(); bl.addWidget(QLabel("DZIENNIK")); self.logbox=QPlainTextEdit(); self.logbox.setReadOnly(True); bl.addWidget(self.logbox,1); r.addWidget(a,3); r.addWidget(b,2); v.addLayout(r,1); self.tabs.addTab(p,"Dashboard")
     def make_scanner(self):
         p=QWidget(); v=QVBoxLayout(p); title=QLabel("SKANOWANIE WIDOCZNEJ STRONY RYNKU"); title.setStyleSheet("font-size:18px;font-weight:900"); v.addWidget(title)
-        info=QLabel("NOWE: automatyczna diagnostyka całego ekranu bez ręcznego zaznaczania. Otwórz rynek w Robloxie i uruchom test."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
+        info=QLabel("Automatyczna diagnostyka analizuje cały ekran bez zaznaczania obszaru. Sam odczyt tooltipów nadal korzysta ze starszej funkcji siatki — nie jest to jeszcze automatyczny skaner stron."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
         diag=QPushButton("① AUTOMATYCZNIE WYKRYJ RYNEK"); diag.setObjectName("go"); diag.clicked.connect(self.diagnose_market); v.addWidget(diag)
         self.diag_status=QLabel("Diagnostyka nieuruchomiona."); self.diag_status.setWordWrap(True); v.addWidget(self.diag_status)
         f,l=self.card(); self.grid_label=QLabel(); l.addWidget(self.grid_label); b=QPushButton("① ZAZNACZ SIATKĘ RYNKU 9 × 4"); b.setObjectName("go"); b.clicked.connect(self.pick_grid); l.addWidget(b)
         form=QFormLayout(); self.cols=QSpinBox(); self.cols.setRange(1,18); self.cols.setValue(9); self.rows=QSpinBox(); self.rows.setRange(1,12); self.rows.setValue(4); self.delay=QDoubleSpinBox(); self.delay.setRange(.4,4); self.delay.setValue(1.0); self.delay.setSuffix(" s")
         form.addRow("Kolumny",self.cols); form.addRow("Rzędy",self.rows); form.addRow("Czas odczytu tooltipa",self.delay); l.addLayout(form); v.addWidget(f)
-        note=QLabel("Otwórz rynek → zaznacz prostokąt po całej siatce ikon (bez dolnych przycisków). Podczas skanowania kursor sam przechodzi po ofertach. STOP zatrzymuje skanowanie."); note.setWordWrap(True); note.setStyleSheet("background:#21182c;border:1px solid #49345f;border-radius:9px;padding:12px"); v.addWidget(note); v.addStretch(); self.tabs.addTab(p,"Skaner rynku")
+        note=QLabel("Uwaga: ta starsza metoda przesuwa kursor po slotach siatki, aby odczytać tooltip. Nie używaj jej, jeśli nie chcesz sterowania kursorem. Automatyczne odświeżanie zielonym/czerwonym przyciskiem nie jest jeszcze wdrożone."); note.setWordWrap(True); note.setStyleSheet("background:#21182c;border:1px solid #49345f;border-radius:9px;padding:12px"); v.addWidget(note); v.addStretch(); self.tabs.addTab(p,"Skaner rynku")
     def make_filters(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DODAJ FILTR"))
         row=QHBoxLayout(); self.item=QLineEdit(); self.item.setPlaceholderText("Np. Diamond Helmet"); self.limit=QDoubleSpinBox(); self.limit.setRange(0,999999999); self.limit.setValue(5000); self.limit.setPrefix("$ "); row.addWidget(self.item,3); row.addWidget(self.limit,1); l.addLayout(row)
@@ -122,16 +122,23 @@ class App(QMainWindow):
         self.grid_label.setText("SIATKA USTAWIONA" if self.grid else "BRAK SIATKI — zaznacz obszar rynku")
         self.grid_label.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:bold")
         self.status.setText("● GOTOWY DO SKANOWANIA" if self.grid else "● WYMAGA USTAWIENIA SIATKI"); self.status.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:bold")
+    def ensure_screen_consent(self):
+        if self.cfg.get("screen_capture_consent", False):
+            return True
+        answer=QMessageBox.question(self, "Zgoda na podgląd ekranu",
+            "Kosa AutoMarket przechwyci obraz pulpitu i przeanalizuje go lokalnie, aby rozpoznać widoczny rynek Roblox. Obraz nie jest wysyłany na serwer. Czy wyrażasz zgodę?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            self.log("Brak zgody na przechwytywanie ekranu — operacja anulowana.")
+            return False
+        self.cfg["screen_capture_consent"] = True
+        self.save_all()
+        self.log("Zgoda na lokalną analizę obrazu ekranu zapisana.")
+        return True
+
     def diagnose_market(self):
-        if not self.cfg.get("screen_capture_consent", False):
-            answer=QMessageBox.question(self, "Zgoda na podgląd ekranu",
-                "Aplikacja przechwyci obraz wszystkich monitorów i przeanalizuje go lokalnie przez OCR, aby znaleźć rynek Roblox. Obraz nie jest wysyłany na serwer. Czy wyrażasz zgodę?",
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-            if answer != QMessageBox.Yes:
-                self.log("Użytkownik nie wyraził zgody na przechwytywanie ekranu.")
-                return
-            self.cfg["screen_capture_consent"] = True
-            self.save_all()
+        if not self.ensure_screen_consent():
+            return
         while True:
             try:
                 report = diagnose_desktop()
@@ -174,6 +181,8 @@ class App(QMainWindow):
         if r:self.grid=r; self.cfg["market_grid"]=r.as_dict(); self.save_all(); self.log("Zapisano siatkę rynku.")
         self.showNormal(); self.raise_(); self.activateWindow(); self.grid_status()
     def preview_screen(self):
+        if not self.ensure_screen_consent():
+            return
         try:
             im,_=capture_desktop(); im.thumbnail((1000,650)); raw=im.convert("RGB").tobytes(); q=QImage(raw,im.width,im.height,im.width*3,QImage.Format_RGB888).copy(); self.preview.setPixmap(QPixmap.fromImage(q).scaled(self.preview.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
             txt=ocr_image(im); found=any(x in txt.casefold() for x in ["market","rynek","najnowsze","najtańsze","najdroższe","sort"]); self.log("Podgląd przechwycony. "+("OCR widzi tekst rynku." if found else "Nie potwierdzono tekstu rynku w OCR."))
@@ -184,6 +193,8 @@ class App(QMainWindow):
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
     def start_scan(self):
+        if not self.ensure_screen_consent():
+            return
         if not self.grid:QMessageBox.warning(self,"Brak siatki","Najpierw zaznacz siatkę rynku w zakładce Skaner rynku."); self.tabs.setCurrentIndex(1); return
         if not self.rules:QMessageBox.warning(self,"Brak filtrów","Dodaj przynajmniej jeden filtr w zakładce Filtry."); self.tabs.setCurrentIndex(2); return
         if not self.check_ocr():return
