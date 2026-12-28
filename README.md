@@ -14,7 +14,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 - Listing parser for item, price, seller, enchantments, repairs and expiry where OCR can read them.
 - Filters for item name, maximum price, required enchantments and repair range, exact-name matching, default exclusion of detected colorful/custom names, and optional title-color matching. Color recognition is OCR/image-based and must be validated on the live game UI.
 - Floating overlay with manually entered Roblox nickname, balance, purchase count and profit/loss text.
-- Manual purchase history.
+- Manual purchase history plus comparable-item price summaries (sample count, median, minimum and maximum), separated by enchantment/repair/name-color signature.
 - Confirmed LIFESTEALPVP enchant catalogue in `market_enchants.py`: Niepodpalenie, Szybkość, Spowolnienie, Wytrzymałość, Otrucie and Obrażenia krytyczne. These names were supplied by the player. Texture-to-enchant mapping is not claimed until reference screenshots are captured from the game.
 
 ## Planned next stages
@@ -29,7 +29,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 
 - Page refresh is implemented as a guarded experimental feature, but its colour-based button detection has only synthetic unit-test coverage so far. It must be validated in the actual game before relying on it.
 - If automatic grid detection rejects the live screen, the listing scanner still needs manual grid calibration. Visible-card OCR accuracy and title/color parsing still require validation against the actual game UI; unreadable cards are skipped rather than guessed.
-- Automatic purchasing and green-wool confirmation are not implemented. No purchase action is issued by the current build.
+- A fail-closed purchase-dialog recognizer checks the Polish confirmation/back labels and green-left/red-right button layout for diagnostics. It does not click or buy anything. Automatic purchase execution and inventory verification are not implemented; no purchase action is issued by the current build.
 - It uses ordinary visible UI interaction only. It does not inject code, inspect Roblox memory, use hidden RemoteEvents or bypass game protections.
 - Nickname, balance and profit/loss are entered by the user; the overlay does not log into Roblox or extract account credentials.
 - OCR accuracy depends on UI scale, display resolution and text clarity. Detection must be validated in the actual game before treating it as reliable.
