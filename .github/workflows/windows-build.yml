@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
 
+# Only build the newest main commit; stale builds waste runners and create noise.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
@@ -19,6 +24,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pyinstaller
+      - name: Validate source and unit tests before packaging
+        run: |
+          python -m py_compile main.py market_core.py market_capture.py market_vision.py market_enchants.py market_navigation.py market_grid.py market_cards.py market_purchase.py
+          python -m unittest discover -s tests -v
       - name: Build Windows executable with bundled OCR
         shell: pwsh
         run: |
