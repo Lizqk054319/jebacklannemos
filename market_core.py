@@ -36,7 +36,7 @@ def normalize_enchant(value: str) -> str:
         return value.casefold()
     name, level = match.groups()
     numeric = _ROMAN.get(level.casefold(), int(level) if level.isdigit() else None)
-    return f"{name.casefold()}:{numeric}" if numeric is not None else value.casefold()
+    return f"{normalize_label(name)}:{numeric}" if numeric is not None else normalize_label(value)
 
 
 @dataclass
@@ -74,7 +74,7 @@ def parse_tooltip(text: str) -> Listing:
         elif re.search(r"(?i)^(?:naprawy|repairs)\s*:", line):
             found = re.search(r"\d+", line)
             result.repairs = int(found.group()) if found else None
-        elif find_enchant(re.sub(r"\\s+(?:[IVX]+|\\d+)$", "", line)):
+        elif find_enchant(re.sub(r"\s+(?:[IVX]+|\d+)$", "", line)):
             # LIFESTEALPVP custom books are Polish names, not vanilla enchantments.
             result.enchants.append(line)
         elif re.search(r"(?i)^(?:obrażenia|obrazenia|szybkość ataku|szybkosc ataku|attack damage|attack speed)", line):
