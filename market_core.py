@@ -63,6 +63,8 @@ def parse_tooltip(text: str) -> Listing:
             continue
         if re.search(r"(?i)^(?:cena|price)\s*:", line):
             result.price = parse_number(line.split(":", 1)[1])
+        elif result.price is None and re.search(r"(?i)(?:[$€]\s*)?\d+(?:[.,]\d+)?\s*[kmb]\b", line) and not re.search(r"(?i)(damage|obraż|obrazen|attack|atak|speed|szybkość)", line):
+            result.price = parse_number(line)
         elif re.search(r"(?i)^(?:sprzedawca|seller)\s*:", line):
             result.seller = line.split(":", 1)[1].strip()
         elif re.search(r"(?i)^(?:wygasa za|expires in)\s*:", line):
