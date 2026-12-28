@@ -10,7 +10,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 - Guarded page-refresh loop: detects one red and one green candidate near the bottom of the desktop, asks for confirmation, clicks green then re-detects and clicks red; stops if the pair becomes ambiguous.
 - Experimental automatic 9×4 grid detection: it requires the market OCR diagnostic plus a strong repeated pattern of 10 vertical and 5 horizontal boundaries. If confidence is insufficient, it refuses to save coordinates; manual selection remains available. The detector has synthetic-image tests, not validation against a live game screenshot.
 - A local diagnostic export saves a full-screen PNG plus OCR word coordinates under `%APPDATA%/KosaAutoMarket/diagnostics`; inspect the image for private information before sharing it.
-- The listing scanner still reads hover tooltips from the saved 9×4 grid. Optional continuous mode can refresh (green → red) after each 9×4 scan and repeat; it stops if controls cannot be re-detected.
+- The scanner now captures the 9×4 grid once per page and OCRs each visible card for its item title and price without moving the mouse. It only hovers a card when a basic item/price filter matches and the selected rule also requires enchantment or repair details. Optional continuous mode can refresh (green → red) after each card pass and repeat; it stops if controls cannot be re-detected.
 - Listing parser for item, price, seller, enchantments, repairs and expiry where OCR can read them.
 - Filters for item name, maximum price, required enchantments and repair range.
 - Floating overlay with manually entered Roblox nickname, balance, purchase count and profit/loss text.
@@ -28,7 +28,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 ## Important limitations
 
 - Page refresh is implemented as a guarded experimental feature, but its colour-based button detection has only synthetic unit-test coverage so far. It must be validated in the actual game before relying on it.
-- If automatic grid detection rejects the live screen, the listing scanner still needs manual grid calibration and hover OCR.
+- If automatic grid detection rejects the live screen, the listing scanner still needs manual grid calibration. Visible-card OCR accuracy and title/color parsing still require validation against the actual game UI; unreadable cards are skipped rather than guessed.
 - Automatic purchasing and green-wool confirmation are not implemented. No purchase action is issued by the current build.
 - It uses ordinary visible UI interaction only. It does not inject code, inspect Roblox memory, use hidden RemoteEvents or bypass game protections.
 - Nickname, balance and profit/loss are entered by the user; the overlay does not log into Roblox or extract account credentials.
