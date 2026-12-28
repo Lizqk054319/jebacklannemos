@@ -118,6 +118,12 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Dodano testy sygnatur stron: odrzucanie braku zmian, zbyt małej liczby czytelnych kart i niewłaściwego powrotu.
 - To nadal nie jest walidacja na prawdziwym ekranie Roblox. OCR musi zostać sprawdzony na rzeczywistym rynku przed użyciem automatyzacji.
 
+## Kolejny etap — weryfikacja ekwipunku
+- Dodano moduł `market_inventory.py`: potwierdza item wyłącznie wtedy, gdy OCR widzi jednocześnie etykietę Ekwipunek/Inventory i dokładną, ciągłą sekwencję słów oczekiwanej nazwy.
+- Dodano testy negatywne dla braku ekwipunku, częściowej nazwy i przestawionej kolejności słów.
+- W GUI dodano ręczny test diagnostyczny dla nazwy zaznaczonego filtra (albo pierwszego aktywnego filtra). To jeszcze nie jest automatyczna weryfikacja zakupu po kliknięciu; wymaga walidacji na rzeczywistym ekranie Roblox.
+- Workflow kompilacji obejmuje nowy moduł.
+
 ## Priorytety dalszej pracy
 1. Dalsza analiza i poprawa jakości OCR/siatki oraz bezpiecznego skanowania.
 2. Testy regresyjne dla wszystkich parserów, filtrów, nawigacji i rozpoznawania przycisków.
