@@ -46,6 +46,18 @@ Cena: 1.1k""")
         rule = {"item": "Diamond Sword", "limit": 500, "enchants": ["Szybkosc", "Otrucie"]}
         self.assertTrue(matches_rule(listing, rule))
 
+    def test_custom_enchant_level_two_is_preserved_and_matches(self):
+        # The game may show the same level as an Arabic numeral or a Roman numeral.
+        arabic = parse_tooltip("Diamond Sword\\nSzybkość 2\\nCena: 500")
+        roman = parse_tooltip("Diamond Sword\\nSzybkość II\\nCena: 500")
+        self.assertEqual(arabic.enchants, ["Szybkość 2"])
+        self.assertEqual(roman.enchants, ["Szybkość II"])
+        rule_arabic = {"item": "Diamond Sword", "limit": 500, "enchants": ["Szybkość 2"]}
+        rule_roman = {"item": "Diamond Sword", "limit": 500, "enchants": ["Szybkosc II"]}
+        self.assertTrue(matches_rule(arabic, rule_roman))
+        self.assertTrue(matches_rule(roman, rule_arabic))
+        self.assertFalse(matches_rule(arabic, {"item": "Diamond Sword", "limit": 500, "enchants": ["Szybkość 3"]}))
+
     def test_price_summary_uses_comparable_items(self):
         a = Listing(item="Sword", price=100, enchants=["Sharpness I"], repairs=0)
         b = Listing(item="Sword", price=200, enchants=["Sharpness 1"], repairs=0)
