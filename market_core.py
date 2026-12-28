@@ -49,6 +49,7 @@ class Listing:
     enchants: list[str] = field(default_factory=list)
     stats: list[str] = field(default_factory=list)
     raw_text: str = ""
+    name_color: str = "unknown"
 
 
 def parse_tooltip(text: str) -> Listing:
@@ -90,6 +91,13 @@ def matches_rule(listing: Listing, rule: dict) -> bool:
     if rule.get("item") and rule["item"].casefold() not in listing.item.casefold():
         return False
     if listing.price > float(rule.get("limit", float("inf"))):
+        return False
+    if rule.get("exact_name") and listing.item.casefold() != rule["item"].casefold():
+        return False
+    chromatic = {"red", "green", "blue", "yellow", "purple"}
+    if rule.get("ignore_named", True) and listing.name_color in chromatic:
+        return False
+    if rule.get("name_color") and listing.name_color != rule["name_color"]:
         return False
     wanted = [normalize_enchant(x) for x in rule.get("enchants", [])]
     actual = [normalize_enchant(x) for x in listing.enchants]
