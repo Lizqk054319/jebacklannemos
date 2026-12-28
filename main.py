@@ -43,7 +43,7 @@ class Overlay(QWidget):
     def __init__(self,app):
         super().__init__(); self.app=app; self.setWindowFlags(Qt.WindowStaysOnTopHint|Qt.Tool|Qt.FramelessWindowHint); self.setFixedWidth(255)
         self.setStyleSheet(f"QWidget{{background:#171020;color:{TEXT};border:1px solid {PURPLE};border-radius:10px;font-family:Segoe UI}} QLabel{{padding:4px;border:0}} QPushButton{{background:#4b1f31;color:white;padding:7px;border:1px solid {RED};border-radius:6px}}")
-        v=QVBoxLayout(self); self.info=QLabel(); self.info.setWordWrap(True); v.addWidget(self.info); b=QPushButton("STOP SKANOWANIA"); b.clicked.connect(app.stop_scan); v.addWidget(b); self.refresh()
+        v=QVBoxLayout(self); self.info=QLabel(); self.info.setWordWrap(True); v.addWidget(self.info); b=QPushButton("STOP"); b.clicked.connect(app.stop_all); v.addWidget(b); self.refresh()
     def refresh(self):
         self.info.setText(f"KOSA • LIVE\nRoblox: {self.app.nick.text() or '—'}\nSaldo: {self.app.balance.text() or '—'}\nKupione: {len(self.app.buys)}\nBilans: {self.app.pnl.text() or '—'}\nSkaner: {'AKTYWNY' if self.app.running else 'STOP'}")
 
@@ -227,7 +227,7 @@ class App(QMainWindow):
             if answer!=QMessageBox.Yes: return
             self.refresh_running=True; self.refresh_start_btn.setEnabled(False); self.refresh_stop_btn.setEnabled(True)
             self.refresh_status.setText("● ODŚWIEŻANIE AKTYWNE"); self.refresh_status.setStyleSheet(f"color:{GREEN};font-weight:bold")
-            self.log("Uruchomiono odświeżanie stron."); self.refresh_page_step()
+            self.log("Uruchomiono odświeżanie stron."); self.overlay.refresh(); self.overlay.show(); self.overlay.move(max(10,pyautogui.size().width-275),70); self.hide(); self.refresh_page_step()
         except Exception as e: QMessageBox.warning(self,"Odświeżanie",str(e))
     def refresh_page_step(self):
         if not self.refresh_running: return
@@ -248,7 +248,11 @@ class App(QMainWindow):
         except Exception as e: self.stop_page_refresh("Błąd: "+str(e))
     def stop_page_refresh(self,reason="Odświeżanie zatrzymane."):
         self.refresh_running=False; self.refresh_timer.stop(); self.refresh_start_btn.setEnabled(True); self.refresh_stop_btn.setEnabled(False)
+        self.overlay.hide(); self.showNormal(); self.raise_(); self.activateWindow()
         self.refresh_status.setText(reason); self.refresh_status.setStyleSheet(f"color:{YELLOW};font-weight:bold"); self.log(reason)
+    def stop_all(self):
+        if self.refresh_running: self.stop_page_refresh()
+        if self.running: self.stop_scan()
 
     def start_scan(self):
         if not self.ensure_screen_consent():
