@@ -133,25 +133,35 @@ class App(QMainWindow):
         if not self.rules:QMessageBox.warning(self,"Brak filtrów","Dodaj przynajmniej jeden filtr w zakładce Filtry."); self.tabs.setCurrentIndex(2); return
         if not self.check_ocr():return
         self.running=True; self.index=0; self.scanned=0; self.start.setEnabled(False); self.stop.setEnabled(True); self.status.setText("● SKANOWANIE"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold")
-        self.overlay.refresh(); self.overlay.show(); self.overlay.move(20,80); self.hide(); self.timer.start(max(500,int(self.delay.value()*1000))); self.scan_step()
+        self.overlay.refresh(); self.overlay.show(); self.overlay.move(max(10,pyautogui.size().width-275),70); self.hide()
+        self.move_to_slot(0)
+        self.timer.start(max(500,int(self.delay.value()*1000)))
     def stop_scan(self):
         if not self.running:return
         self.running=False; self.timer.stop(); self.start.setEnabled(True); self.stop.setEnabled(False); self.overlay.hide(); self.showNormal(); self.raise_(); self.activateWindow()
         self.status.setText("● ZATRZYMANO"); self.status.setStyleSheet(f"color:{YELLOW};font-weight:bold"); self.progress.setText(f"Zatrzymano po {self.index} slotach."); self.log("Skanowanie zatrzymane.")
+    def move_to_slot(self,i):
+        cols=self.cols.value(); rows=self.rows.value()
+        x=self.grid.left+int((i%cols+.5)*self.grid.width/cols)
+        y=self.grid.top+int((i//cols+.5)*self.grid.height/rows)
+        pyautogui.moveTo(x,y,duration=.08)
     def scan_step(self):
         if not self.running:return
-        cols=self.cols.value(); rows=self.rows.value(); total=cols*rows
-        if self.index>=total:
+        cols=self.cols.value(); total=cols*self.rows.value(); i=self.index
+        if i>=total:
             self.running=False; self.timer.stop(); self.start.setEnabled(True); self.stop.setEnabled(False); self.overlay.hide(); self.showNormal(); self.raise_(); self.activateWindow()
             self.status.setText("● ZAKOŃCZONO"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold"); self.progress.setText(f"Zakończono: {self.scanned}/{total} slotów."); self.log("Skanowanie strony zakończone."); return
-        i=self.index; x=self.grid.left+int((i%cols+.5)*self.grid.width/cols); y=self.grid.top+int((i//cols+.5)*self.grid.height/rows)
+        x=self.grid.left+int((i%cols+.5)*self.grid.width/cols)
+        y=self.grid.top+int((i//cols+.5)*self.grid.height/self.rows.value())
         try:
-            pyautogui.moveTo(x,y,duration=.08); txt=ocr_image(capture_tooltip_near(x,y)); item=parse_tooltip(txt); self.scanned+=1
+            txt=ocr_image(capture_tooltip_near(x,y)); item=parse_tooltip(txt); self.scanned+=1
             self.progress.setText(f"Slot {i+1}/{total} • {item.item or 'tooltip nieczytelny'}")
             if item.item and item.price is not None:self.process_listing(item)
             elif i==0 or (i+1)%9==0:self.log(f"Slot {i+1}: OCR nie odczytał oferty. {' / '.join(txt.splitlines()[:3])[:150]}")
         except Exception as e:self.log(f"Błąd slotu {i+1}: {e}")
         self.index+=1; self.overlay.refresh()
+        if self.index<total:self.move_to_slot(self.index)
+        else:self.scan_step()
     def process_listing(self,x):
         key=(x.item.casefold(),x.price,x.seller,tuple(x.enchants),x.repairs)
         if key in self.seen:return
