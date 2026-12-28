@@ -8,6 +8,10 @@ class NavigationDetectionTests(unittest.TestCase):
  def test_ambiguous(self):
   im=Image.new("RGB",(640,420),"#15131a"); d=ImageDraw.Draw(im); d.rectangle((330,340,370,380),fill="#e53935"); d.rectangle((430,340,470,380),fill="#39d353"); d.rectangle((530,340,570,380),fill="#39d353")
   self.assertIsNone(detect_navigation_buttons(im))
+ def test_multiple_red_controls_are_rejected(self):
+  im=Image.new("RGB",(640,420),"#15131a"); d=ImageDraw.Draw(im)
+  d.rectangle((330,340,370,380),fill="#e53935"); d.rectangle((430,340,470,380),fill="#e53935"); d.rectangle((530,340,570,380),fill="#39d353")
+  self.assertIsNone(detect_navigation_buttons(im))
  def test_misaligned(self):
   im=Image.new("RGB",(640,420),"#15131a"); d=ImageDraw.Draw(im); d.rectangle((430,300,470,340),fill="#e53935"); d.rectangle((530,350,570,390),fill="#39d353")
   self.assertIsNone(detect_navigation_buttons(im))

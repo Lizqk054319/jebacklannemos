@@ -82,6 +82,7 @@ class App(QMainWindow):
         rc,rl=self.card(); rl.addWidget(QLabel("AUTOMATYCZNE ODŚWIEŻANIE STRON"))
         ri=QLabel("Otwórz rynek w Robloxie i zostaw go widocznego. Program szuka jednej czerwonej i jednej zielonej kontrolki na dole ekranu; przy niejednoznacznym wyniku nie kliknie niczego."); ri.setWordWrap(True); ri.setStyleSheet(f"color:{MUTED}"); rl.addWidget(ri)
         self.refresh_delay=QDoubleSpinBox(); self.refresh_delay.setRange(2,30); self.refresh_delay.setValue(4); self.refresh_delay.setSuffix(" s"); rl.addWidget(QLabel("Odstęp między cyklami")); rl.addWidget(self.refresh_delay)
+        self.transition_delay=QDoubleSpinBox(); self.transition_delay.setRange(.3,3); self.transition_delay.setSingleStep(.1); self.transition_delay.setValue(.7); self.transition_delay.setSuffix(" s"); rl.addWidget(QLabel("Czas po zmianie strony")); rl.addWidget(self.transition_delay)
         rr=QHBoxLayout(); self.detect_nav_btn=QPushButton("TESTUJ WYKRYWANIE"); self.detect_nav_btn.clicked.connect(self.test_navigation_detection)
         self.refresh_start_btn=QPushButton("▶ START ODŚWIEŻANIA"); self.refresh_start_btn.setObjectName("go"); self.refresh_start_btn.clicked.connect(self.start_page_refresh)
         self.refresh_stop_btn=QPushButton("■ STOP"); self.refresh_stop_btn.setObjectName("stop"); self.refresh_stop_btn.setEnabled(False); self.refresh_stop_btn.clicked.connect(self.stop_page_refresh)
@@ -252,7 +253,7 @@ class App(QMainWindow):
             pair,offset=self._navigation_pair()
             if pair is None: self.stop_page_refresh("Przerwano: przyciski nie są już jednoznacznie widoczne."); return
             pyautogui.click(pair.next[0]+offset[0],pair.next[1]+offset[1])
-            self.refresh_status.setText("Kliknięto zielony przycisk — następna strona."); QTimer.singleShot(450,self.refresh_previous_step)
+            self.refresh_status.setText("Kliknięto zielony przycisk — oczekiwanie na zmianę strony."); QTimer.singleShot(int(self.transition_delay.value()*1000),self.refresh_previous_step)
         except Exception as e: self.stop_page_refresh("Błąd: "+str(e))
     def refresh_previous_step(self):
         if not self.refresh_running: return
