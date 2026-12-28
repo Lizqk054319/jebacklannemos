@@ -85,6 +85,30 @@ def parse_tooltip(text: str) -> Listing:
     return result
 
 
+
+def basic_matches_rule(item: str, price: float | None, name_color: str, rule: dict) -> bool:
+    """Cheap card-level filter; detailed enchant/repair checks require a tooltip."""
+    if not rule.get("enabled", True) or not item or price is None:
+        return False
+    name = item.casefold()
+    wanted_name = (rule.get("item") or "").casefold()
+    if wanted_name and wanted_name not in name:
+        return False
+    if rule.get("exact_name") and name != wanted_name:
+        return False
+    if price > float(rule.get("limit", float("inf"))):
+        return False
+    chromatic = {"red", "green", "blue", "yellow", "purple"}
+    if rule.get("ignore_named", True) and name_color in chromatic:
+        return False
+    wanted_color = rule.get("name_color")
+    if wanted_color == "neutral" and name_color in chromatic:
+        return False
+    if wanted_color and wanted_color != "neutral" and name_color != wanted_color:
+        return False
+    return True
+
+
 def matches_rule(listing: Listing, rule: dict) -> bool:
     if not listing.item or listing.price is None:
         return False
