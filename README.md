@@ -12,7 +12,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 - A local diagnostic export saves a full-screen PNG plus OCR word coordinates under `%APPDATA%/KosaAutoMarket/diagnostics`; inspect the image for private information before sharing it.
 - The scanner now captures the 9×4 grid once per page and OCRs each visible card for its item title and price without moving the mouse. It only hovers a card when a basic item/price filter matches and the selected rule also requires enchantment or repair details. Optional continuous mode can refresh (green → red) after each card pass and repeat; it stops if controls cannot be re-detected.
 - Listing parser for item, price, seller, enchantments, repairs and expiry where OCR can read them.
-- Filters for item name, maximum price, required enchantments and repair range.
+- Filters for item name, maximum price, required enchantments and repair range, exact-name matching, default exclusion of detected colorful/custom names, and optional title-color matching. Color recognition is OCR/image-based and must be validated on the live game UI.
 - Floating overlay with manually entered Roblox nickname, balance, purchase count and profit/loss text.
 - Manual purchase history.
 - Confirmed LIFESTEALPVP enchant catalogue in `market_enchants.py`: Niepodpalenie, Szybkość, Spowolnienie, Wytrzymałość, Otrucie and Obrażenia krytyczne. These names were supplied by the player. Texture-to-enchant mapping is not claimed until reference screenshots are captured from the game.
