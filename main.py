@@ -80,7 +80,7 @@ class App(QMainWindow):
         form=QFormLayout(); self.cols=QSpinBox(); self.cols.setRange(1,18); self.cols.setValue(9); self.rows=QSpinBox(); self.rows.setRange(1,12); self.rows.setValue(4); self.delay=QDoubleSpinBox(); self.delay.setRange(.4,4); self.delay.setValue(1.0); self.delay.setSuffix(" s")
         form.addRow("Kolumny",self.cols); form.addRow("Rzędy",self.rows); form.addRow("Czas odczytu tooltipa",self.delay); l.addLayout(form); v.addWidget(f)
         rc,rl=self.card(); rl.addWidget(QLabel("AUTOMATYCZNE ODŚWIEŻANIE STRON"))
-        ri=QLabel("Wykrywanie szuka jednej czerwonej i jednej zielonej kontrolki na dole ekranu. Przy niejednoznacznym wyniku nie kliknie niczego."); ri.setWordWrap(True); ri.setStyleSheet(f"color:{MUTED}"); rl.addWidget(ri)
+        ri=QLabel("Otwórz rynek w Robloxie i zostaw go widocznego. Program szuka jednej czerwonej i jednej zielonej kontrolki na dole ekranu; przy niejednoznacznym wyniku nie kliknie niczego."); ri.setWordWrap(True); ri.setStyleSheet(f"color:{MUTED}"); rl.addWidget(ri)
         self.refresh_delay=QDoubleSpinBox(); self.refresh_delay.setRange(2,30); self.refresh_delay.setValue(4); self.refresh_delay.setSuffix(" s"); rl.addWidget(QLabel("Odstęp między cyklami")); rl.addWidget(self.refresh_delay)
         rr=QHBoxLayout(); self.detect_nav_btn=QPushButton("TESTUJ WYKRYWANIE"); self.detect_nav_btn.clicked.connect(self.test_navigation_detection)
         self.refresh_start_btn=QPushButton("▶ START ODŚWIEŻANIA"); self.refresh_start_btn.setObjectName("go"); self.refresh_start_btn.clicked.connect(self.start_page_refresh)
@@ -207,8 +207,6 @@ class App(QMainWindow):
     def test_navigation_detection(self):
         if not self.ensure_screen_consent(): return
         try:
-            report=diagnose_desktop()
-            if not report.market_detected: QMessageBox.warning(self,"Wykrywanie","Otwórz rynek NPC i ponów test.\n"+report.message); return
             pair,_=self._navigation_pair()
             if pair is None:
                 self.refresh_status.setText("● NIEJEDNOZNACZNE — nie znaleziono jednej pary."); self.refresh_status.setStyleSheet(f"color:{RED};font-weight:bold")
@@ -219,11 +217,9 @@ class App(QMainWindow):
     def start_page_refresh(self):
         if self.refresh_running or not self.ensure_screen_consent(): return
         try:
-            report=diagnose_desktop()
-            if not report.market_detected: QMessageBox.warning(self,"Brak rynku","Otwórz rynek NPC przed startem.\n"+report.message); return
             pair,_=self._navigation_pair()
             if pair is None: QMessageBox.warning(self,"Brak przycisków","Nie wykryto jednoznacznej pary. Żadne kliknięcie nie zostanie wykonane."); return
-            answer=QMessageBox.question(self,"Potwierdź odświeżanie",f"Wykryto zielony przycisk {pair.next} i czerwony {pair.previous}. Program będzie klikał zielony, a następnie czerwony. Nie będzie kupował ofert. Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+            answer=QMessageBox.question(self,"Potwierdź odświeżanie",f"Wykryto zielony przycisk {pair.next} i czerwony {pair.previous}. Upewnij się, że Roblox z otwartym rynkiem jest pod spodem. Program będzie klikał zielony, a następnie czerwony. Nie będzie kupował ofert. Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
             if answer!=QMessageBox.Yes: return
             self.refresh_running=True; self.refresh_start_btn.setEnabled(False); self.refresh_stop_btn.setEnabled(True)
             self.refresh_status.setText("● ODŚWIEŻANIE AKTYWNE"); self.refresh_status.setStyleSheet(f"color:{GREEN};font-weight:bold")
