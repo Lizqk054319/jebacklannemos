@@ -53,7 +53,7 @@ _METADATA = (
     "cena", "price", "sprzedawca", "seller", "wygasa", "expires",
     "naprawy", "repairs", "kliknij", "click", "kup", "buy",
 )
-_PRICE_LINE = re.compile(r"(?i)(?:\$\s*)?\d+(?:[.,]\d+)?\s*[kmb]?\b")
+_PRICE_LINE = re.compile(r"(?i)(?:\$\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*[kmb]\b|(?:cena|price)\s*:?\s*\$?\s*\d+(?:[.,]\d+)?\s*[kmb]?)")
 
 
 def _line_groups(words: list[CardWord]) -> list[list[CardWord]]:
