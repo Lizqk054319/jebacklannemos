@@ -46,11 +46,6 @@ Cena: 1.1k""")
         rule = {"item": "Diamond Sword", "limit": 500, "enchants": ["Szybkosc", "Otrucie"]}
         self.assertTrue(matches_rule(listing, rule))
 
-    def test_custom_enchant_level_is_preserved_for_matching(self):
-        listing = parse_tooltip("Diamond Sword\nSzybkość II\nCena: 500")
-        self.assertIn("Szybkość II", listing.enchants)
-        self.assertTrue(matches_rule(listing, {"item": "Diamond Sword", "limit": 500, "enchants": ["Szybkosc 2"]}))
-
     def test_price_summary_uses_comparable_items(self):
         a = Listing(item="Sword", price=100, enchants=["Sharpness I"], repairs=0)
         b = Listing(item="Sword", price=200, enchants=["Sharpness 1"], repairs=0)

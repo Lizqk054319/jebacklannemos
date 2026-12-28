@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt,QTimer,QRect,QPoint
 from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
+from market_navigation import detect_navigation_buttons
 from market_core import parse_tooltip,matches_rule
 from market_vision import diagnose_desktop
 from market_enchants import CONFIRMED_ENCHANTS
@@ -54,7 +55,7 @@ class App(QMainWindow):
         self.running=False; self.index=0; self.scanned=0; self.seen=set()
         self.setWindowTitle("Kosa AutoMarket"); self.resize(1240,820); self.setMinimumSize(1000,680)
         self.setStyleSheet(f"""QWidget{{background:{BG};color:{TEXT};font-family:Segoe UI}} QFrame#card{{background:{PANEL};border:1px solid #342642;border-radius:12px}} QPushButton{{background:#251b33;border:1px solid #49345f;border-radius:8px;padding:10px;color:white;font-weight:650}} QPushButton:hover{{border:1px solid {PURPLE}}} QPushButton#go{{background:{PURPLE};color:#160c20;border:0;font-weight:900}} QPushButton#stop{{background:#4b1f31;border:1px solid {RED}}} QLineEdit,QDoubleSpinBox,QSpinBox{{background:#100d17;border:1px solid #49345f;border-radius:7px;padding:8px;color:white}} QTabBar::tab{{background:#211a2d;padding:11px 18px}} QTabBar::tab:selected{{background:#49305f}} QTableWidget{{background:#100d17;gridline-color:#30253f}} QHeaderView::section{{background:#251b33;padding:8px}} QPlainTextEdit{{background:#100d17;border:1px solid #30253f;border-radius:7px}}""")
-        self.build(); self.timer=QTimer(self); self.timer.timeout.connect(self.scan_step); self.overlay=Overlay(self); self.restore(); self.refresh_tables(); self.check_ocr(); self.grid_status()
+        self.build(); self.timer=QTimer(self); self.timer.timeout.connect(self.scan_step); self.refresh_timer=QTimer(self); self.refresh_timer.timeout.connect(self.refresh_page_step); self.refresh_running=False; self.overlay=Overlay(self); self.restore(); self.refresh_tables(); self.check_ocr(); self.grid_status()
     def card(self):
         f=QFrame(); f.setObjectName("card"); l=QVBoxLayout(f); l.setContentsMargins(14,12,14,12); return f,l
     def build(self):
@@ -78,7 +79,15 @@ class App(QMainWindow):
         f,l=self.card(); self.grid_label=QLabel(); l.addWidget(self.grid_label); b=QPushButton("① ZAZNACZ SIATKĘ RYNKU 9 × 4"); b.setObjectName("go"); b.clicked.connect(self.pick_grid); l.addWidget(b)
         form=QFormLayout(); self.cols=QSpinBox(); self.cols.setRange(1,18); self.cols.setValue(9); self.rows=QSpinBox(); self.rows.setRange(1,12); self.rows.setValue(4); self.delay=QDoubleSpinBox(); self.delay.setRange(.4,4); self.delay.setValue(1.0); self.delay.setSuffix(" s")
         form.addRow("Kolumny",self.cols); form.addRow("Rzędy",self.rows); form.addRow("Czas odczytu tooltipa",self.delay); l.addLayout(form); v.addWidget(f)
-        note=QLabel("Uwaga: ta starsza metoda przesuwa kursor po slotach siatki, aby odczytać tooltip. Nie używaj jej, jeśli nie chcesz sterowania kursorem. Automatyczne odświeżanie zielonym/czerwonym przyciskiem nie jest jeszcze wdrożone."); note.setWordWrap(True); note.setStyleSheet("background:#21182c;border:1px solid #49345f;border-radius:9px;padding:12px"); v.addWidget(note); v.addStretch(); self.tabs.addTab(p,"Skaner rynku")
+        rc,rl=self.card(); rl.addWidget(QLabel("AUTOMATYCZNE ODŚWIEŻANIE STRON"))
+        ri=QLabel("Wykrywanie szuka jednej czerwonej i jednej zielonej kontrolki na dole ekranu. Przy niejednoznacznym wyniku nie kliknie niczego."); ri.setWordWrap(True); ri.setStyleSheet(f"color:{MUTED}"); rl.addWidget(ri)
+        self.refresh_delay=QDoubleSpinBox(); self.refresh_delay.setRange(2,30); self.refresh_delay.setValue(4); self.refresh_delay.setSuffix(" s"); rl.addWidget(QLabel("Odstęp między cyklami")); rl.addWidget(self.refresh_delay)
+        rr=QHBoxLayout(); self.detect_nav_btn=QPushButton("TESTUJ WYKRYWANIE"); self.detect_nav_btn.clicked.connect(self.test_navigation_detection)
+        self.refresh_start_btn=QPushButton("▶ START ODŚWIEŻANIA"); self.refresh_start_btn.setObjectName("go"); self.refresh_start_btn.clicked.connect(self.start_page_refresh)
+        self.refresh_stop_btn=QPushButton("■ STOP"); self.refresh_stop_btn.setObjectName("stop"); self.refresh_stop_btn.setEnabled(False); self.refresh_stop_btn.clicked.connect(self.stop_page_refresh)
+        rr.addWidget(self.detect_nav_btn); rr.addWidget(self.refresh_start_btn); rr.addWidget(self.refresh_stop_btn); rl.addLayout(rr)
+        self.refresh_status=QLabel("Odświeżanie wyłączone."); self.refresh_status.setWordWrap(True); rl.addWidget(self.refresh_status); v.addWidget(rc)
+        note=QLabel("Skaner ofert nadal wymaga ręcznie zaznaczonej siatki 9 × 4 i odczytu tooltipów. Odświeżanie stron jest osobną funkcją. Automatyczny zakup pozostaje wyłączony."); note.setWordWrap(True); note.setStyleSheet("background:#21182c;border:1px solid #49345f;border-radius:9px;padding:12px"); v.addWidget(note); v.addStretch(); self.tabs.addTab(p,"Skaner rynku")
     def make_filters(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DODAJ FILTR"))
         row=QHBoxLayout(); self.item=QLineEdit(); self.item.setPlaceholderText("Np. Diamond Helmet"); self.limit=QDoubleSpinBox(); self.limit.setRange(0,999999999); self.limit.setValue(5000); self.limit.setPrefix("$ "); row.addWidget(self.item,3); row.addWidget(self.limit,1); l.addLayout(row)
@@ -192,6 +201,55 @@ class App(QMainWindow):
         if self.grid:self.cfg["market_grid"]=self.grid.as_dict()
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
+    def _navigation_pair(self):
+        image,offset=capture_desktop()
+        return detect_navigation_buttons(image),offset
+    def test_navigation_detection(self):
+        if not self.ensure_screen_consent(): return
+        try:
+            report=diagnose_desktop()
+            if not report.market_detected: QMessageBox.warning(self,"Wykrywanie","Otwórz rynek NPC i ponów test.\n"+report.message); return
+            pair,_=self._navigation_pair()
+            if pair is None:
+                self.refresh_status.setText("● NIEJEDNOZNACZNE — nie znaleziono jednej pary."); self.refresh_status.setStyleSheet(f"color:{RED};font-weight:bold")
+                QMessageBox.warning(self,"Wykrywanie","Nie wykryto jednej czerwonej i zielonej kontrolki. Nic nie kliknięto."); return
+            self.refresh_status.setText(f"● PARA WYKRYTA • pewność {pair.confidence:.0%} • czerwony {pair.previous} • zielony {pair.next}")
+            self.refresh_status.setStyleSheet(f"color:{GREEN};font-weight:bold"); self.log("Wykryto kandydatów przycisków; test nie kliknął.")
+        except Exception as e: QMessageBox.warning(self,"Wykrywanie",str(e))
+    def start_page_refresh(self):
+        if self.refresh_running or not self.ensure_screen_consent(): return
+        try:
+            report=diagnose_desktop()
+            if not report.market_detected: QMessageBox.warning(self,"Brak rynku","Otwórz rynek NPC przed startem.\n"+report.message); return
+            pair,_=self._navigation_pair()
+            if pair is None: QMessageBox.warning(self,"Brak przycisków","Nie wykryto jednoznacznej pary. Żadne kliknięcie nie zostanie wykonane."); return
+            answer=QMessageBox.question(self,"Potwierdź odświeżanie",f"Wykryto zielony przycisk {pair.next} i czerwony {pair.previous}. Program będzie klikał zielony, a następnie czerwony. Nie będzie kupował ofert. Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+            if answer!=QMessageBox.Yes: return
+            self.refresh_running=True; self.refresh_start_btn.setEnabled(False); self.refresh_stop_btn.setEnabled(True)
+            self.refresh_status.setText("● ODŚWIEŻANIE AKTYWNE"); self.refresh_status.setStyleSheet(f"color:{GREEN};font-weight:bold")
+            self.log("Uruchomiono odświeżanie stron."); self.refresh_page_step()
+        except Exception as e: QMessageBox.warning(self,"Odświeżanie",str(e))
+    def refresh_page_step(self):
+        if not self.refresh_running: return
+        try:
+            pair,offset=self._navigation_pair()
+            if pair is None: self.stop_page_refresh("Przerwano: przyciski nie są już jednoznacznie widoczne."); return
+            pyautogui.click(pair.next[0]+offset[0],pair.next[1]+offset[1])
+            self.refresh_status.setText("Kliknięto zielony przycisk — następna strona."); QTimer.singleShot(450,self.refresh_previous_step)
+        except Exception as e: self.stop_page_refresh("Błąd: "+str(e))
+    def refresh_previous_step(self):
+        if not self.refresh_running: return
+        try:
+            pair,offset=self._navigation_pair()
+            if pair is None: self.stop_page_refresh("Przerwano: para nie została potwierdzona ponownie."); return
+            pyautogui.click(pair.previous[0]+offset[0],pair.previous[1]+offset[1])
+            self.refresh_status.setText("Kliknięto czerwony przycisk — powrót. Oczekiwanie na kolejny cykl.")
+            self.refresh_timer.start(int(self.refresh_delay.value()*1000))
+        except Exception as e: self.stop_page_refresh("Błąd: "+str(e))
+    def stop_page_refresh(self,reason="Odświeżanie zatrzymane."):
+        self.refresh_running=False; self.refresh_timer.stop(); self.refresh_start_btn.setEnabled(True); self.refresh_stop_btn.setEnabled(False)
+        self.refresh_status.setText(reason); self.refresh_status.setStyleSheet(f"color:{YELLOW};font-weight:bold"); self.log(reason)
+
     def start_scan(self):
         if not self.ensure_screen_consent():
             return
@@ -266,6 +324,7 @@ class App(QMainWindow):
             i=self.buytable.rowCount(); self.buytable.insertRow(i)
             for c,x in enumerate([r.get("item",""),r.get("price",""),r.get("time","")]):self.buytable.setItem(i,c,QTableWidgetItem(str(x)))
     def closeEvent(self,e):
+        if self.refresh_running:self.stop_page_refresh("Zatrzymano przy zamykaniu aplikacji.")
         if self.running:self.stop_scan()
         self.save_all(); e.accept()
 

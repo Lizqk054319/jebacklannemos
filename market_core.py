@@ -33,7 +33,7 @@ def normalize_enchant(value: str) -> str:
     value = re.sub(r"\s+", " ", value.strip())
     match = re.match(r"^(.*?)(?:\s+)([IVX]+|\d+)$", value, re.I)
     if not match:
-        return value.casefold()
+        return normalize_label(value)
     name, level = match.groups()
     numeric = _ROMAN.get(level.casefold(), int(level) if level.isdigit() else None)
     return f"{normalize_label(name)}:{numeric}" if numeric is not None else normalize_label(value)
