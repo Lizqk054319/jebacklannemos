@@ -37,14 +37,14 @@ def _projection(image: Image.Image, axis: str) -> list[float]:
 def _sequence(profile: list[float], count: int, min_step: int, max_step: int):
     if len(profile) < count * min_step:
         return None
+    baseline = sorted(profile)[len(profile)//2] + 0.5
     peaks = []
     for i in range(2, len(profile)-2):
         v = profile[i]
-        if v >= profile[i-1] and v >= profile[i+1] and v >= profile[i-2] and v >= profile[i+2]:
+        if v >= baseline * 1.5 and v >= profile[i-1] and v >= profile[i+1] and v >= profile[i-2] and v >= profile[i+2]:
             peaks.append((i+1, v))
     if len(peaks) < count:
         return None
-    baseline = sorted(profile)[len(profile)//2] + 0.5
     # Limit candidate starts to strong edges; binary search keeps matching fast
     # even on 4K desktop captures with thousands of small UI edges.
     peaks = sorted(sorted(peaks, key=lambda item: item[1], reverse=True)[:240])
