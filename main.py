@@ -8,7 +8,8 @@ from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
 from market_navigation import detect_navigation_buttons
 from market_core import parse_tooltip,matches_rule
-from market_vision import diagnose_desktop
+from market_vision import diagnose_desktop, analyse_market_screen
+from market_grid import detect_listing_grid
 from market_enchants import CONFIRMED_ENCHANTS
 
 DATA=Path(os.environ.get("APPDATA",Path.home()/"AppData"/"Roaming"))/"KosaAutoMarket"
@@ -76,7 +77,11 @@ class App(QMainWindow):
         info=QLabel("Automatyczna diagnostyka analizuje cały ekran bez zaznaczania obszaru. Sam odczyt tooltipów nadal korzysta ze starszej funkcji siatki — nie jest to jeszcze automatyczny skaner stron."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
         diag=QPushButton("① AUTOMATYCZNIE WYKRYJ RYNEK"); diag.setObjectName("go"); diag.clicked.connect(self.diagnose_market); v.addWidget(diag)
         self.diag_status=QLabel("Diagnostyka nieuruchomiona."); self.diag_status.setWordWrap(True); v.addWidget(self.diag_status)
-        f,l=self.card(); self.grid_label=QLabel(); l.addWidget(self.grid_label); b=QPushButton("① ZAZNACZ SIATKĘ RYNKU 9 × 4"); b.setObjectName("go"); b.clicked.connect(self.pick_grid); l.addWidget(b)
+        f,l=self.card(); self.grid_label=QLabel(); l.addWidget(self.grid_label); gridrow=QHBoxLayout()
+        auto_grid=QPushButton("① AUTOMATYCZNIE WYKRYJ SIATKĘ 9 × 4"); auto_grid.setObjectName("go"); auto_grid.clicked.connect(self.detect_grid_automatically)
+        b=QPushButton("ZAZNACZ RĘCZNIE"); b.clicked.connect(self.pick_grid)
+        gridrow.addWidget(auto_grid); gridrow.addWidget(b); l.addLayout(gridrow)
+        report_btn=QPushButton("ZAPISZ RAPORT DIAGNOSTYCZNY"); report_btn.clicked.connect(self.export_diagnostic_report); l.addWidget(report_btn)
         form=QFormLayout(); self.cols=QSpinBox(); self.cols.setRange(1,18); self.cols.setValue(9); self.rows=QSpinBox(); self.rows.setRange(1,12); self.rows.setValue(4); self.delay=QDoubleSpinBox(); self.delay.setRange(.4,4); self.delay.setValue(1.0); self.delay.setSuffix(" s")
         form.addRow("Kolumny",self.cols); form.addRow("Rzędy",self.rows); form.addRow("Czas odczytu tooltipa",self.delay); l.addLayout(form); v.addWidget(f)
         rc,rl=self.card(); rl.addWidget(QLabel("AUTOMATYCZNE ODŚWIEŻANIE STRON"))
@@ -184,6 +189,62 @@ class App(QMainWindow):
                 self.log("Błąd diagnostyki: " + str(e))
                 QMessageBox.critical(self, "Błąd diagnostyki", str(e))
                 break
+
+    def detect_grid_automatically(self):
+        if not self.ensure_screen_consent():
+            return
+        try:
+            image, offset = capture_desktop()
+            report = analyse_market_screen(image)
+            if not report.market_detected:
+                self.diag_status.setText("● NIE POTWIERDZONO RYNKU — automatyczna siatka nie zostanie ustawiona.")
+                self.diag_status.setStyleSheet(f"color:{RED};font-weight:bold")
+                QMessageBox.warning(self, "Brak potwierdzonego rynku",
+                    "OCR nie potwierdził widoku rynku. Otwórz rynek NPC i spróbuj ponownie. Niczego nie kliknięto.")
+                return
+            result = detect_listing_grid(image, market_confirmed=True)
+            if result is None:
+                self.diag_status.setText("● RYNEK WYKRYTY, ALE GRANICE SIATKI SĄ NIEJEDNOZNACZNE.")
+                self.diag_status.setStyleSheet(f"color:{YELLOW};font-weight:bold")
+                QMessageBox.warning(self, "Nie wykryto siatki",
+                    "Rynek został rozpoznany, ale nie znaleziono wystarczająco czytelnego regularnego układu 9 × 4. Nie zapisano współrzędnych. Użyj ręcznego zaznaczenia albo zapisz raport diagnostyczny.")
+                return
+            self.grid = ScreenRegion(offset[0] + result.left, offset[1] + result.top, result.width, result.height)
+            self.cfg["market_grid"] = self.grid.as_dict()
+            self.cfg["market_grid_detection"] = result.to_dict()
+            self.save_all()
+            self.grid_status()
+            self.diag_status.setText(f"● SIATKA 9 × 4 WYKRYTA • pewność {result.confidence:.0%}")
+            self.diag_status.setStyleSheet(f"color:{GREEN};font-weight:bold")
+            self.log(f"Automatycznie wykryto siatkę 9×4 z pewnością {result.confidence:.0%}.")
+            QMessageBox.information(self, "Wykryto siatkę",
+                f"Zapisano obszar 9 × 4. Pewność detekcji: {result.confidence:.0%}. Sprawdź prostokąt przed uruchomieniem skanera.")
+        except Exception as e:
+            self.log("Błąd wykrywania siatki: " + str(e))
+            QMessageBox.warning(self, "Wykrywanie siatki", str(e))
+
+    def export_diagnostic_report(self):
+        if not self.ensure_screen_consent():
+            return
+        try:
+            image, offset = capture_desktop()
+            report = analyse_market_screen(image)
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            folder = DATA / "diagnostics"
+            folder.mkdir(parents=True, exist_ok=True)
+            image_path = folder / f"market-{stamp}.png"
+            json_path = folder / f"market-{stamp}.json"
+            image.save(image_path)
+            payload = report.to_dict()
+            payload["capture_origin"] = {"left": offset[0], "top": offset[1]}
+            payload["image_file"] = image_path.name
+            json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            QMessageBox.information(self, "Raport zapisany",
+                "Zapisano lokalny raport diagnostyczny:\\n" + str(folder) +
+                "\\n\\nRaport zawiera zrzut całego ekranu i pozycje OCR. Przed udostępnieniem sprawdź, czy nie widać prywatnych danych.")
+            self.log("Zapisano raport diagnostyczny rynku w " + str(folder))
+        except Exception as e:
+            QMessageBox.warning(self, "Raport diagnostyczny", str(e))
 
     def pick_grid(self):
         self.hide(); QMessageBox.information(None,"Zaznacz rynek","Otwórz rynek w Robloxie. Po zamknięciu komunikatu przeciągnij prostokąt po całej siatce ofert — bez dolnych przycisków. Esc anuluje.")
