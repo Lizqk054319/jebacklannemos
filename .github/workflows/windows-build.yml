@@ -34,8 +34,8 @@ jobs:
           2. Run KosaAutoMarket.exe.
           3. Open the market in Roblox.
           4. In Skaner rynku, click AUTOMATYCZNIE WYKRYJ RYNEK and approve screen capture.
-          5. In Skaner rynku, test button detection. If one red/green pair is found, START ODŚWIEŻANIA cycles green then red; stop if positions look wrong.
-          6. Listing scanning still requires the legacy manual grid. Automatic buying is not implemented.
+          5. In Skaner rynku, test button detection. Continuous mode can scan the manual 9×4 grid, click green then red, and repeat; stop if positions look wrong.
+          6. Automatic grid detection and automatic buying are not implemented.
           The app processes screenshots locally. Overlay account fields are user-entered.
           "@ | Set-Content dist\KosaAutoMarket\START-HERE.txt
       - name: Upload Windows build

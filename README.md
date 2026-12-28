@@ -8,7 +8,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 - Consent prompt before full-desktop capture; OCR is processed locally.
 - Conservative automatic market-screen diagnostic using multiple text anchors and exclusions for inventory/chest/selling views.
 - Guarded page-refresh loop: detects one red and one green candidate near the bottom of the desktop, asks for confirmation, clicks green then re-detects and clicks red; stops if the pair becomes ambiguous.
-- Legacy listing scanner still requires manual market-grid calibration and reads hover tooltips.
+- The listing scanner still requires manual market-grid calibration and reads hover tooltips. Optional continuous mode can refresh (green → red) after each 9×4 scan and repeat; it stops if controls cannot be re-detected.
 - Listing parser for item, price, seller, enchantments, repairs and expiry where OCR can read them.
 - Filters for item name, maximum price, required enchantments and repair range.
 - Floating overlay with manually entered Roblox nickname, balance, purchase count and profit/loss text.

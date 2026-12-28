@@ -52,7 +52,7 @@ class App(QMainWindow):
         super().__init__(); self.cfg=read(CFG,{}); self.rules=self.cfg.get("rules",[]); self.history=read(HIST,[]); self.buys=read(BUYS,[])
         try:self.grid=ScreenRegion.from_dict(self.cfg["market_grid"])
         except Exception:self.grid=None
-        self.running=False; self.index=0; self.scanned=0; self.seen=set()
+        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set()
         self.setWindowTitle("Kosa AutoMarket"); self.resize(1240,820); self.setMinimumSize(1000,680)
         self.setStyleSheet(f"""QWidget{{background:{BG};color:{TEXT};font-family:Segoe UI}} QFrame#card{{background:{PANEL};border:1px solid #342642;border-radius:12px}} QPushButton{{background:#251b33;border:1px solid #49345f;border-radius:8px;padding:10px;color:white;font-weight:650}} QPushButton:hover{{border:1px solid {PURPLE}}} QPushButton#go{{background:{PURPLE};color:#160c20;border:0;font-weight:900}} QPushButton#stop{{background:#4b1f31;border:1px solid {RED}}} QLineEdit,QDoubleSpinBox,QSpinBox{{background:#100d17;border:1px solid #49345f;border-radius:7px;padding:8px;color:white}} QTabBar::tab{{background:#211a2d;padding:11px 18px}} QTabBar::tab:selected{{background:#49305f}} QTableWidget{{background:#100d17;gridline-color:#30253f}} QHeaderView::section{{background:#251b33;padding:8px}} QPlainTextEdit{{background:#100d17;border:1px solid #30253f;border-radius:7px}}""")
         self.build(); self.timer=QTimer(self); self.timer.timeout.connect(self.scan_step); self.refresh_timer=QTimer(self); self.refresh_timer.timeout.connect(self.refresh_page_step); self.refresh_running=False; self.overlay=Overlay(self); self.restore(); self.refresh_tables(); self.check_ocr(); self.grid_status()
@@ -83,6 +83,7 @@ class App(QMainWindow):
         ri=QLabel("Otwórz rynek w Robloxie i zostaw go widocznego. Program szuka jednej czerwonej i jednej zielonej kontrolki na dole ekranu; przy niejednoznacznym wyniku nie kliknie niczego."); ri.setWordWrap(True); ri.setStyleSheet(f"color:{MUTED}"); rl.addWidget(ri)
         self.refresh_delay=QDoubleSpinBox(); self.refresh_delay.setRange(2,30); self.refresh_delay.setValue(4); self.refresh_delay.setSuffix(" s"); rl.addWidget(QLabel("Odstęp między cyklami")); rl.addWidget(self.refresh_delay)
         self.transition_delay=QDoubleSpinBox(); self.transition_delay.setRange(.3,3); self.transition_delay.setSingleStep(.1); self.transition_delay.setValue(.7); self.transition_delay.setSuffix(" s"); rl.addWidget(QLabel("Czas po zmianie strony")); rl.addWidget(self.transition_delay)
+        self.auto_refresh_scan=QCheckBox("Po skanowaniu 9 × 4 ofert odświeżaj rynek (zielony → czerwony) i skanuj ponownie"); self.auto_refresh_scan.setChecked(False); rl.addWidget(self.auto_refresh_scan)
         rr=QHBoxLayout(); self.detect_nav_btn=QPushButton("TESTUJ WYKRYWANIE"); self.detect_nav_btn.clicked.connect(self.test_navigation_detection)
         self.refresh_start_btn=QPushButton("▶ START ODŚWIEŻANIA"); self.refresh_start_btn.setObjectName("go"); self.refresh_start_btn.clicked.connect(self.start_page_refresh)
         self.refresh_stop_btn=QPushButton("■ STOP"); self.refresh_stop_btn.setObjectName("stop"); self.refresh_stop_btn.setEnabled(False); self.refresh_stop_btn.clicked.connect(self.stop_page_refresh)
@@ -118,7 +119,7 @@ class App(QMainWindow):
     def style_table(self,t):
         t.setAlternatingRowColors(True); t.setSelectionBehavior(QTableWidget.SelectRows); t.setEditTriggers(QTableWidget.NoEditTriggers); t.verticalHeader().hide(); t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     def restore(self):
-        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7)))
+        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7))); self.auto_refresh_scan.setChecked(self.cfg.get("auto_refresh_after_scan",False))
     def log(self,msg): self.logbox.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {msg}")
     def check_ocr(self):
         try:
@@ -198,7 +199,7 @@ class App(QMainWindow):
             txt=ocr_image(im); found=any(x in txt.casefold() for x in ["market","rynek","najnowsze","najtańsze","najdroższe","sort"]); self.log("Podgląd przechwycony. "+("OCR widzi tekst rynku." if found else "Nie potwierdzono tekstu rynku w OCR."))
         except Exception as e:QMessageBox.warning(self,"Podgląd",str(e))
     def save_all(self):
-        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"rules":self.rules})
+        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"auto_refresh_after_scan":self.auto_refresh_scan.isChecked(),"rules":self.rules})
         if self.grid:self.cfg["market_grid"]=self.grid.as_dict()
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
@@ -278,7 +279,13 @@ class App(QMainWindow):
         if not self.grid:QMessageBox.warning(self,"Brak siatki","Najpierw zaznacz siatkę rynku w zakładce Skaner rynku."); self.tabs.setCurrentIndex(1); return
         if not self.rules:QMessageBox.warning(self,"Brak filtrów","Dodaj przynajmniej jeden filtr w zakładce Filtry."); self.tabs.setCurrentIndex(2); return
         if not self.check_ocr():return
-        self.running=True; self.index=0; self.scanned=0; self.start.setEnabled(False); self.stop.setEnabled(True); self.status.setText("● SKANOWANIE"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold")
+        if self.auto_refresh_scan.isChecked():
+            pair,_=self._navigation_pair()
+            if pair is None:
+                QMessageBox.warning(self,"Brak przycisków","Tryb ciągły wymaga jednoznacznego wykrycia czerwonego i zielonego przycisku. Niczego nie kliknięto."); return
+            answer=QMessageBox.question(self,"Potwierdź tryb ciągły",f"Po każdym skanowaniu siatki program kliknie zielony przycisk {pair.next}, poczeka, ponownie wykryje kontrolki i kliknie czerwony {pair.previous}. Potem rozpocznie kolejny skan. Zakupy są wyłączone. Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+            if answer!=QMessageBox.Yes:return
+        self.running=True; self.index=0; self.scanned=0; self.scan_cycles=1; self.start.setEnabled(False); self.stop.setEnabled(True); self.status.setText("● SKANOWANIE"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold")
         self.overlay.refresh(); self.overlay.show(); self.overlay.move(max(10,pyautogui.size().width-275),70); self.hide()
         self.move_to_slot(0)
         self.timer.start(max(500,int(self.delay.value()*1000)))
@@ -291,11 +298,50 @@ class App(QMainWindow):
         x=self.grid.left+int((i%cols+.5)*self.grid.width/cols)
         y=self.grid.top+int((i//cols+.5)*self.grid.height/rows)
         pyautogui.moveTo(x,y,duration=.08)
+    def _scan_refresh_next(self):
+        if not self.running:return
+        try:
+            pair,offset=self._navigation_pair()
+            if pair is None:
+                self.progress.setText("Przerwano: nie potwierdzono pary przycisków.")
+                self.log("Tryb ciągły zatrzymany — niejednoznaczne przyciski.")
+                self.stop_scan(); return
+            pyautogui.click(pair.next[0]+offset[0],pair.next[1]+offset[1])
+            self.progress.setText("Odświeżanie: kliknięto zielony przycisk następnej strony.")
+            QTimer.singleShot(int(self.transition_delay.value()*1000),self._scan_refresh_previous)
+        except Exception as e:
+            self.progress.setText("Błąd odświeżania: "+str(e)); self.stop_scan()
+    def _scan_refresh_previous(self):
+        if not self.running:return
+        try:
+            pair,offset=self._navigation_pair()
+            if pair is None:
+                self.progress.setText("Przerwano: przyciski zmieniły się po przejściu strony.")
+                self.log("Tryb ciągły zatrzymany — nie potwierdzono przycisków po zmianie strony.")
+                self.stop_scan(); return
+            pyautogui.click(pair.previous[0]+offset[0],pair.previous[1]+offset[1])
+            self.progress.setText("Odświeżanie: kliknięto czerwony przycisk powrotu.")
+            QTimer.singleShot(int(self.refresh_delay.value()*1000),self._scan_refresh_resume)
+        except Exception as e:
+            self.progress.setText("Błąd powrotu: "+str(e)); self.stop_scan()
+    def _scan_refresh_resume(self):
+        if not self.running:return
+        self.scan_cycles+=1; self.index=0
+        self.progress.setText(f"Cykl {self.scan_cycles}: ponowny odczyt siatki ofert.")
+        self.move_to_slot(0)
+        self.timer.start(max(500,int(self.delay.value()*1000)))
+
     def scan_step(self):
         if not self.running:return
         cols=self.cols.value(); total=cols*self.rows.value(); i=self.index
         if i>=total:
-            self.running=False; self.timer.stop(); self.start.setEnabled(True); self.stop.setEnabled(False); self.overlay.hide(); self.showNormal(); self.raise_(); self.activateWindow()
+            self.timer.stop()
+            if self.auto_refresh_scan.isChecked():
+                self.progress.setText(f"Cykl {self.scan_cycles}: skan {total} slotów zakończony. Odświeżam rynek…")
+                self.log(f"Cykl {self.scan_cycles}: zakończono skan strony; rozpoczynam odświeżenie.")
+                self._scan_refresh_next()
+                return
+            self.running=False; self.start.setEnabled(True); self.stop.setEnabled(False); self.overlay.hide(); self.showNormal(); self.raise_(); self.activateWindow()
             self.status.setText("● ZAKOŃCZONO"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold"); self.progress.setText(f"Zakończono: {self.scanned}/{total} slotów."); self.log("Skanowanie strony zakończone."); return
         x=self.grid.left+int((i%cols+.5)*self.grid.width/cols)
         y=self.grid.top+int((i//cols+.5)*self.grid.height/self.rows.value())
