@@ -80,6 +80,12 @@ Cena: 1.1k""")
         neutral = Listing(item="Diamond Sword", price=500, name_color="unknown")
         self.assertTrue(matches_rule(neutral, {"item": "Diamond Sword", "limit": 500, "name_color": "neutral"}))
 
+    def test_price_summary_keeps_custom_name_colors_separate(self):
+        normal = Listing(item="Pickaxe", price=100, name_color="unknown")
+        named = Listing(item="Pickaxe", price=200, name_color="red")
+        result = price_summary([normal, named])
+        self.assertEqual(len(result), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
