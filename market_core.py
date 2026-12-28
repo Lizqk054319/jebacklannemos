@@ -11,7 +11,7 @@ from statistics import median
 import re
 from typing import Iterable
 
-from market_enchants import find_enchant
+from market_enchants import find_enchant, normalize_label
 
 
 _NUMBER = r"(?:\d+(?:[.,]\d+)?)"
