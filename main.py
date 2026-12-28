@@ -202,8 +202,16 @@ class App(QMainWindow):
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
     def _navigation_pair(self):
-        image,offset=capture_desktop()
-        return detect_navigation_buttons(image),offset
+        # Hide our own green START / red STOP controls before analysing the desktop.
+        was_visible=self.isVisible()
+        if was_visible:
+            self.hide(); QApplication.processEvents(); time.sleep(0.18)
+        try:
+            image,offset=capture_desktop()
+            return detect_navigation_buttons(image),offset
+        finally:
+            if was_visible:
+                self.showNormal(); self.raise_(); self.activateWindow()
     def test_navigation_detection(self):
         if not self.ensure_screen_consent(): return
         try:
