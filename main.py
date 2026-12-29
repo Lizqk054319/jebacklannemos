@@ -129,7 +129,7 @@ class App(QMainWindow):
         v.addWidget(QLabel("HISTORIA WYKRYTYCH OFERT"))
         self.histtable=QTableWidget(0,8); self.histtable.setHorizontalHeaderLabels(["CZAS","PRZEDMIOT","CENA","SPRZEDAWCA","ENCHANTY","NAPRAWY","KOLOR","WYGASA"]); self.style_table(self.histtable); v.addWidget(self.histtable,3)
         v.addWidget(QLabel("ANALIZA CEN • MEDIANA I ROZRZUT"))
-        self.pricetable=QTableWidget(0,7); self.pricetable.setHorizontalHeaderLabels(["PRZEDMIOT","ENCHANTY","NAPRAWY","KOLOR","PRÓBKI","MEDIANA","MIN–MAX","NAJNOWSZA PRÓBKA"]); self.style_table(self.pricetable); v.addWidget(self.pricetable,2)
+        self.pricetable=QTableWidget(0,8); self.pricetable.setHorizontalHeaderLabels(["PRZEDMIOT","ENCHANTY","NAPRAWY","KOLOR","PRÓBKI","MEDIANA","MIN–MAX","NAJNOWSZA PRÓBKA"]); self.style_table(self.pricetable); v.addWidget(self.pricetable,2)
         self.tabs.addTab(p,"Historia / ceny")
     def make_settings(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("SILNIK OCR")); self.tesspath=QLineEdit(); self.tesspath.setPlaceholderText("Zostaw puste, jeśli OCR jest dołączony"); l.addWidget(self.tesspath)
@@ -669,7 +669,7 @@ class App(QMainWindow):
         for key,summary in sorted(price_summary(price_items).items(),key=lambda item:item[0][0]):
             i=self.pricetable.rowCount(); self.pricetable.insertRow(i)
             item_name,enchants,repairs,color=key
-            vals=[item_name,", ".join(enchants),repairs if repairs is not None else "—",color,summary["count"],f'{summary["median"]:g}',f'{summary["minimum"]:g}–{summary["maximum"]:g}',summary["newest_sample"] or "—']
+            vals=[item_name,", ".join(enchants),repairs if repairs is not None else "—",color,summary["count"],f'{summary["median"]:g}',f'{summary["minimum"]:g}–{summary["maximum"]:g}',summary["newest_sample"] or "—"]
             for col,value in enumerate(vals):self.pricetable.setItem(i,col,QTableWidgetItem(str(value)))
         self.buytable.setRowCount(0)
         for r in reversed(self.buys[-200:]):
