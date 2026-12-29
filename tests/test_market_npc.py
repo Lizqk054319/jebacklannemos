@@ -19,7 +19,7 @@ class NPCInteractionPointTests(unittest.TestCase):
             NPCInteractionPoint(1920, 10, 1920, 1080, 0, 0)
 
     def test_preview_mapping_accounts_for_letterboxing(self):
-        self.assertEqual(map_picker_point(500, 300, 1000, 1000, 1920, 1080), (960, 540))
+        self.assertEqual(map_picker_point(500, 500, 1000, 1000, 1920, 1080), (960, 540))
         self.assertIsNone(map_picker_point(500, 10, 1000, 1000, 1920, 1080))
 
     def test_market_return_requires_two_positive_stable_captures(self):
