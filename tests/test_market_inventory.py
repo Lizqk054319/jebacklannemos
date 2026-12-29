@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 from market_vision import ScreenWord
-from market_inventory import verify_inventory_words
+from market_inventory import verify_inventory_words, analyse_inventory_stable
 
 
 def w(text):
@@ -58,3 +59,48 @@ class InventoryVerificationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StableInventoryVerificationTests(unittest.TestCase):
+    def setUp(self):
+        from PIL import Image
+        self.image = Image.new("RGB", (800, 600), "#17121f")
+
+    @patch("market_inventory.analyse_inventory_screen")
+    def test_requires_item_in_both_frames(self, analyse):
+        from market_inventory import InventoryVerification
+        analyse.side_effect = [
+            InventoryVerification(True, "Diamond Sword", True, ("diamond", "sword"), "ok"),
+            InventoryVerification(True, "Diamond Sword", False, (), "not found"),
+        ]
+        result = analyse_inventory_stable(self.image, self.image.copy(), "Diamond Sword")
+        self.assertFalse(result.item_found)
+
+    @patch("market_inventory.analyse_inventory_screen")
+    def test_accepts_matching_exact_item_in_both_frames(self, analyse):
+        from market_inventory import InventoryVerification
+        evidence = InventoryVerification(True, "Diamond Sword", True, ("diamond", "sword"), "ok")
+        analyse.side_effect = [evidence, evidence]
+        result = analyse_inventory_stable(self.image, self.image.copy(), "Diamond Sword")
+        self.assertTrue(result.item_found)
+        self.assertEqual(result.first.matched_words, result.second.matched_words)
+
+    @patch("market_inventory.analyse_inventory_screen")
+    def test_rejects_different_item_tokens_between_frames(self, analyse):
+        from market_inventory import InventoryVerification
+        analyse.side_effect = [
+            InventoryVerification(True, "Diamond Sword", True, ("diamond", "sword"), "ok"),
+            InventoryVerification(True, "Diamond Sword", True, ("diamond", "blade"), "ok"),
+        ]
+        result = analyse_inventory_stable(self.image, self.image.copy(), "Diamond Sword")
+        self.assertFalse(result.item_found)
+
+    @patch("market_inventory.analyse_inventory_screen")
+    def test_rejects_different_capture_dimensions(self, analyse):
+        from market_inventory import InventoryVerification
+        from PIL import Image
+        evidence = InventoryVerification(True, "Diamond Sword", True, ("diamond", "sword"), "ok")
+        analyse.return_value = evidence
+        result = analyse_inventory_stable(self.image, Image.new("RGB", (1024, 768)), "Diamond Sword")
+        self.assertFalse(result.item_found)
+

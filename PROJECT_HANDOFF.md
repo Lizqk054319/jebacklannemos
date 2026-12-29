@@ -275,3 +275,10 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Zmiana wymaga Python Checks oraz przeglądu przed scaleniem. Nie zmienia automatycznego zakupu; zakup pozostaje wyłączony.
 
 - Uzupełnienie walidacji PR: workflow `windows-build.yml` uruchamia teraz Windows packaging również dla pull requestów kierowanych do `main`, dzięki czemu zmiany można sprawdzić w rzeczywistym środowisku Windows przed scaleniem. Artefakt z PR jest wyłącznie kontrolny i nie jest wydaniem dla użytkownika.
+
+
+## Stabilizacja odczytu ekwipunku — 29.12.2026
+- Dodano `analyse_inventory_stable`: pozytywny wynik wymaga dwóch kolejnych zrzutów o identycznych wymiarach, rozpoznania ekwipunku w obu oraz zgodnego, dokładnego ciągu tokenów nazwy itemu.
+- Diagnostyczny przycisk w GUI wykonuje teraz dwa odczyty oddzielone krótkim odstępem i odrzuca wynik, jeśli zmieniła się pozycja przechwytywanego pulpitu.
+- Dodano testy dla braku itemu w drugim kadrze, zgodnego odczytu, rozbieżnych tokenów i zmiany rozmiaru zrzutu.
+- To nadal diagnostyka tylko do odczytu. Nie jest to automatyczna weryfikacja po zakupie, bo automatyczne kliknięcie zakupu i pełny przepływ transakcyjny pozostają nieaktywne.
