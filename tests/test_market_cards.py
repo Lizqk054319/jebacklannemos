@@ -91,5 +91,29 @@ class VisibleCardTests(unittest.TestCase):
 
 
 
+    @patch("market_cards.pytesseract.image_to_data")
+    def test_reads_only_requested_card_with_correct_grid_coordinates(self, ocr):
+        from market_cards import read_visible_card
+        image = Image.new("RGB", (900, 400), "#15121b")
+        ocr.return_value = {
+            "text": ["Diamond", "Sword", "$500"],
+            "conf": ["95", "94", "96"],
+            "left": [8, 48, 8], "top": [12, 12, 48],
+            "width": [38, 35, 25], "height": [12, 12, 12],
+        }
+        card = read_visible_card(image, (0, 0, 900, 400), 10, columns=9, rows=4)
+        self.assertEqual((card.index, card.row, card.column), (10, 1, 1))
+        self.assertEqual(card.item, "Diamond Sword")
+        self.assertEqual(card.price, 500)
+        self.assertEqual(ocr.call_count, 1)
+
+    def test_single_card_reader_rejects_out_of_range_index(self):
+        from market_cards import read_visible_card
+        image = Image.new("RGB", (900, 400), "white")
+        with self.assertRaises(ValueError):
+            read_visible_card(image, (0, 0, 900, 400), 36, columns=9, rows=4)
+
+
+
 if __name__ == "__main__":
     unittest.main()
