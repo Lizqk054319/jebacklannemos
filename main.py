@@ -487,17 +487,34 @@ class App(QMainWindow):
     def _read_market_page_signature(self):
         if not self.grid:
             return None
-        image, offset = self._capture_game_desktop()
-        report = analyse_market_screen(image)
-        if not report.market_detected:
-            return None
-        local = (self.grid.left-offset[0], self.grid.top-offset[1],
-                 self.grid.width, self.grid.height)
+        was_main_visible = self.isVisible()
+        was_overlay_visible = self.overlay.isVisible()
+        if was_main_visible:
+            self.hide()
+        if was_overlay_visible:
+            self.overlay.hide()
+        QApplication.processEvents()
+        time.sleep(0.15)
         try:
-            cards = read_visible_cards(image, local, self.cols.value(), self.rows.value())
-        except Exception:
-            return None
-        return page_signature(cards)
+            image, offset = self._capture_game_desktop()
+            report = analyse_market_screen(image)
+            if not report.market_detected:
+                return None
+            local = (self.grid.left-offset[0], self.grid.top-offset[1],
+                     self.grid.width, self.grid.height)
+            try:
+                cards = read_visible_cards(image, local, self.cols.value(), self.rows.value())
+            except Exception:
+                return None
+            return page_signature(cards)
+        finally:
+            if was_main_visible:
+                self.showNormal()
+                self.raise_()
+                self.activateWindow()
+            if was_overlay_visible:
+                self.overlay.refresh()
+                self.overlay.show()
 
     def _scan_refresh_next(self):
         if not self.running:return
