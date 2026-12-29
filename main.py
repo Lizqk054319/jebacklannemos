@@ -50,7 +50,7 @@ class Overlay(QWidget):
         super().__init__(); self.app=app; self.drag_offset=None
         self.setWindowFlags(Qt.WindowStaysOnTopHint|Qt.Tool|Qt.FramelessWindowHint); self.setFixedWidth(255)
         self.setStyleSheet(f"QWidget{{background:#171020;color:{TEXT};border:1px solid {PURPLE};border-radius:10px;font-family:Segoe UI}} QLabel{{padding:4px;border:0}} QPushButton{{background:#4b1f31;color:white;padding:7px;border:1px solid {RED};border-radius:6px}}")
-        v=QVBoxLayout(self); self.info=QLabel(); self.info.setWordWrap(True); v.addWidget(self.info); b=QPushButton("STOP"); b.clicked.connect(app.stop_all); v.addWidget(b)
+        v=QVBoxLayout(self); self.info=QLabel(); self.info.setWordWrap(True); self.info.setAttribute(Qt.WA_TransparentForMouseEvents,True); self.info.setToolTip("Przeciągnij panel, aby zmienić jego położenie."); v.addWidget(self.info); b=QPushButton("STOP"); b.clicked.connect(app.stop_all); v.addWidget(b)
         saved=app.cfg.get("overlay_position")
         position=saved if isinstance(saved,(list,tuple)) and len(saved)==2 else (max(10,pyautogui.size().width-275),70)
         self.move(int(position[0]),int(position[1])); self.refresh()
@@ -917,7 +917,7 @@ class App(QMainWindow):
             with open(path,"w",newline="",encoding="utf-8-sig") as handle:
                 writer=csv.DictWriter(handle,fieldnames=fields,extrasaction="ignore"); writer.writeheader()
                 for record in self.history:
-                    row=dict(record); row["enchants"]=", ".join(record.get("enchants",[])); writer.writerow(row)
+                    row=dict(record); row["enchants"]=", ".join(record.get("enchants") or []); writer.writerow(row)
             self.log(f"Wyeksportowano {len(self.history)} obserwacji do CSV.")
             QMessageBox.information(self,"Eksport zakończony",f"Zapisano {len(self.history)} rekordów.")
         except Exception as error:QMessageBox.warning(self,"Eksport nieudany",str(error))
