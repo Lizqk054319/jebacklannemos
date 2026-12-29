@@ -18,6 +18,7 @@ from market_grid import detect_listing_grid
 from market_enchants import CONFIRMED_ENCHANTS
 from market_history import history_query_matches, write_history_csv
 from market_config import create_settings_backup, validate_settings_backup
+from market_onboarding import choose_sample_cards, validate_tooltip_sample, build_market_profile, profile_matches_screen
 
 DATA=Path(os.environ.get("APPDATA",Path.home()/"AppData"/"Roaming"))/"KosaAutoMarket"
 DATA.mkdir(parents=True,exist_ok=True)
@@ -106,7 +107,7 @@ class App(QMainWindow):
             QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{{height:0}}
             QToolTip{{background:#21172d;color:#fff;border:1px solid {PURPLE};padding:6px}}
         """)
-        self.build(); self.timer=QTimer(self); self.timer.timeout.connect(self.scan_step); self.refresh_timer=QTimer(self); self.refresh_timer.timeout.connect(self.refresh_page_step); self.refresh_running=False; self.overlay=Overlay(self); self.restore(); self.refresh_tables(); self.check_ocr(); self.grid_status()
+        self.build(); self.timer=QTimer(self); self.timer.timeout.connect(self.scan_step); self.refresh_timer=QTimer(self); self.refresh_timer.timeout.connect(self.refresh_page_step); self.refresh_running=False; self.overlay=Overlay(self); self.restore(); self.market_ready=bool(self.cfg.get("market_profile",{}).get("ready")); self.tabs.setTabEnabled(2,self.market_ready); self.start.setEnabled(self.market_ready); self.refresh_tables(); self.check_ocr(); self.grid_status()
     def card(self):
         f=QFrame(); f.setObjectName("card"); l=QVBoxLayout(f); l.setContentsMargins(14,12,14,12); return f,l
     def build(self):
@@ -155,7 +156,7 @@ class App(QMainWindow):
     def make_scanner(self):
         p=QWidget(); v=QVBoxLayout(p); title=QLabel("SKANOWANIE WIDOCZNEJ STRONY RYNKU"); title.setStyleSheet("font-size:18px;font-weight:900"); v.addWidget(title)
         info=QLabel("Po wykryciu siatki aplikacja odczytuje nazwy i ceny z widocznych kart OCR bez przesuwania kursora. Najechanie na ofertę następuje wyłącznie wtedy, gdy podstawowe filtry pasują, a trzeba zweryfikować enchanty lub naprawy."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
-        diag=QPushButton("① AUTOMATYCZNIE WYKRYJ RYNEK"); diag.setObjectName("go"); diag.clicked.connect(self.diagnose_market); v.addWidget(diag)
+        diag=QPushButton("① URUCHOM PEŁNĄ DIAGNOSTYKĘ RYNKU"); diag.setObjectName("go"); diag.clicked.connect(self.run_full_market_diagnostic); v.addWidget(diag)
         self.diag_status=QLabel("Diagnostyka nieuruchomiona."); self.diag_status.setWordWrap(True); v.addWidget(self.diag_status)
         f,l=self.card(); self.grid_label=QLabel(); l.addWidget(self.grid_label); gridrow=QHBoxLayout()
         auto_grid=QPushButton("① AUTOMATYCZNIE WYKRYJ SIATKĘ 9 × 4"); auto_grid.setObjectName("go"); auto_grid.clicked.connect(self.detect_grid_automatically)
@@ -314,7 +315,7 @@ class App(QMainWindow):
             QMessageBox.information(self,"Zgoda na ekran","Zgoda nie jest obecnie zapisana."); return
         answer=QMessageBox.question(self,"Cofnąć zgodę?","Aplikacja poprosi o zgodę ponownie przed następnym przechwyceniem pulpitu.",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
         if answer!=QMessageBox.Yes:return
-        self.cfg["screen_capture_consent"]=False; self.save_all(); self.log("Użytkownik cofnął zapisaną zgodę na przechwytywanie ekranu.")
+        self.cfg["screen_capture_consent"]=False; self.cfg.pop("market_profile",None); self.save_all(); self.set_market_ready(False,"● ZGODA COFNIĘTA — diagnostyka wymagana ponownie."); self.log("Użytkownik cofnął zapisaną zgodę na przechwytywanie ekranu.")
     def reset_market_grid(self):
         if not self.grid:
             QMessageBox.information(self,"Kalibracja rynku","Nie ma zapisanej siatki do usunięcia."); return
@@ -354,6 +355,150 @@ class App(QMainWindow):
         try:
             return capture_desktop()
         finally:
+            if was_main_visible:
+                self.showNormal()
+                self.raise_()
+                self.activateWindow()
+            if was_overlay_visible:
+                self.overlay.refresh()
+                self.overlay.show()
+
+    def set_market_ready(self, ready: bool, message: str = ""):
+        self.market_ready = bool(ready)
+        self.tabs.setTabEnabled(2, self.market_ready)
+        self.start.setEnabled(self.market_ready)
+        if hasattr(self, "status"):
+            self.status.setText("● DIAGNOSTYKA ZALICZONA" if self.market_ready else "● WYMAGANA DIAGNOSTYKA")
+            self.status.setStyleSheet(f"color:{GREEN if self.market_ready else YELLOW};font-weight:900;background:#211a2b;border:1px solid #49345f;border-radius:9px;padding:9px 13px")
+        if message and hasattr(self, "diag_status"):
+            self.diag_status.setText(message)
+            self.diag_status.setStyleSheet(f"color:{GREEN if self.market_ready else RED};font-weight:bold")
+
+    def run_full_market_diagnostic(self):
+        if not self.ensure_screen_consent():
+            return
+        answer = QMessageBox.question(
+            self, "Pełna diagnostyka rynku",
+            "Otwórz rynek LIFESTEALPVP i pozostaw go na wierzchu. Program rozpozna rynek i siatkę 9 × 4, a następnie powoli najedzie na maksymalnie 4 czytelne oferty, aby sprawdzić tooltipy. Nie kliknie żadnej oferty ani przycisku zakupu. Kontynuować?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+        )
+        if answer != QMessageBox.Yes:
+            return
+
+        was_main_visible = self.isVisible()
+        was_overlay_visible = self.overlay.isVisible()
+        old_position = pyautogui.position()
+        samples = []
+        try:
+            self.hide()
+            if was_overlay_visible:
+                self.overlay.hide()
+            QApplication.processEvents()
+            time.sleep(0.25)
+
+            image, offset = capture_desktop()
+            report = analyse_market_screen(image)
+            if not report.market_detected:
+                self.cfg.pop("market_profile", None)
+                self.save_all()
+                self.set_market_ready(False, "● NIE ROZPOZNANO RYNKU — otwórz rynek NPC i ponów diagnostykę.")
+                QMessageBox.warning(self, "Diagnostyka nieudana",
+                    report.message + "\n\nNie odblokowano Item Registry ani START.")
+                return
+
+            detected_grid = detect_listing_grid(image, market_confirmed=True)
+            if detected_grid is None:
+                self.cfg.pop("market_profile", None)
+                self.save_all()
+                self.set_market_ready(False, "● RYNEK WYKRYTY, ALE NIE UDAŁO SIĘ POTWIERDZIĆ SIATKI 9 × 4.")
+                QMessageBox.warning(self, "Nie wykryto siatki",
+                    "Rynek został rozpoznany, ale automatyczna detekcja nie potwierdziła granic 9 × 4. Nie odblokowano konfiguracji. Zapisz raport diagnostyczny lub spróbuj ponownie.")
+                return
+
+            cards = read_visible_cards(
+                image,
+                (detected_grid.left, detected_grid.top, detected_grid.width, detected_grid.height),
+                columns=9, rows=4,
+            )
+            candidates = choose_sample_cards(cards, limit=4)
+            if len(candidates) < 3:
+                self.cfg.pop("market_profile", None)
+                self.save_all()
+                self.set_market_ready(False, "● ZA MAŁO CZYTELNYCH OFERT DO SPRAWDZENIA TOOLTIPÓW.")
+                QMessageBox.warning(self, "Za mało czytelnych ofert",
+                    f"OCR rozpoznał tylko {len(candidates)} różnych kart z nazwą i ceną. Potrzebne są co najmniej 3. Upewnij się, że rynek jest w pełni widoczny.")
+                return
+
+            self.diag_status.setText("● RYNEK I SIATKA ROZPOZNANE — sprawdzam tooltipy. Nie ruszaj myszą.")
+            self.diag_status.setStyleSheet(f"color:{YELLOW};font-weight:bold")
+            self.log("Rozpoznano rynek i siatkę 9×4. Rozpoczynam powolny odczyt tooltipów.")
+            QApplication.processEvents()
+
+            for number, card in enumerate(candidates, start=1):
+                center_x = offset[0] + detected_grid.left + round((card.column + 0.5) * detected_grid.width / 9)
+                center_y = offset[1] + detected_grid.top + round((card.row + 0.5) * detected_grid.height / 4)
+                pyautogui.moveTo(center_x, center_y, duration=0.45)
+                time.sleep(max(0.8, float(self.delay.value())))
+                tooltip_image = capture_tooltip_near(center_x, center_y)
+                tooltip_text = ocr_image(tooltip_image)
+                try:
+                    data = pytesseract.image_to_data(
+                        tooltip_image, lang="eng+pol", config="--psm 6",
+                        output_type=pytesseract.Output.DICT,
+                    )
+                    scores = [float(value) for value in data.get("conf", []) if float(value) >= 0]
+                    confidence = (sum(scores) / len(scores) / 100.0) if scores else 0.0
+                except Exception:
+                    confidence = 0.0
+                sample = validate_tooltip_sample(card, tooltip_text, confidence)
+                samples.append(sample)
+                self.log(
+                    f"Tooltip {number}/{len(candidates)}: {card.item} • karta {card.price:g} • "
+                    + ("ZGODNY" if sample.verified else "NIEPOTWIERDZONY")
+                )
+                QApplication.processEvents()
+
+            from market_capture import ScreenRegion
+            grid = ScreenRegion(
+                offset[0] + detected_grid.left, offset[1] + detected_grid.top,
+                detected_grid.width, detected_grid.height,
+            )
+            profile = build_market_profile(report, grid, samples, min_verified=3)
+            if profile is None:
+                verified_count = sum(1 for sample in samples if sample.verified)
+                self.cfg.pop("market_profile", None)
+                self.save_all()
+                self.set_market_ready(False,
+                    f"● DIAGNOSTYKA NIEZALICZONA • zgodne tooltipy: {verified_count}/{len(samples)}.")
+                QMessageBox.warning(self, "Diagnostyka niezaliczona",
+                    f"Potwierdzono {verified_count} z {len(samples)} tooltipów. Wymagane są co najmniej 3 zgodne odczyty nazwy i ceny oraz przynajmniej jeden odczyt sprzedawcy. Nie odblokowano filtrów ani START.")
+                return
+
+            self.grid = grid
+            self.cfg["market_grid"] = grid.as_dict()
+            self.cfg["market_grid_detection"] = detected_grid.to_dict()
+            self.cfg["market_profile"] = profile
+            self.save_all()
+            self.grid_status()
+            self._show_grid_detection_preview(image, detected_grid)
+            verified_count = len(profile["verified_tooltips"])
+            seller_count = sum(1 for sample in profile["verified_tooltips"] if sample["seller_detected"])
+            self.set_market_ready(True,
+                f"● SUKCES • rynek, siatka 9×4 i {verified_count} tooltipy potwierdzone • sprzedawca wykryty w {seller_count} próbkach.")
+            self.log("Pełna diagnostyka zakończona sukcesem. Odblokowano Item Registry i START.")
+            QMessageBox.information(self, "Diagnostyka zakończona sukcesem",
+                f"Rynek i siatka 9×4 zostały rozpoznane.\nPotwierdzone tooltipy: {verified_count}/{len(samples)}\nPróbki ze sprzedawcą: {seller_count}\n\nMożesz teraz dodawać przedmioty i filtry oraz uruchomić START. Zakup nadal wymaga osobnego bezpiecznego wdrożenia.")
+        except Exception as error:
+            self.cfg.pop("market_profile", None)
+            self.save_all()
+            self.set_market_ready(False, "● BŁĄD PEŁNEJ DIAGNOSTYKI: " + str(error))
+            self.log("Błąd pełnej diagnostyki: " + str(error))
+            QMessageBox.warning(self, "Pełna diagnostyka", str(error))
+        finally:
+            try:
+                pyautogui.moveTo(old_position.x, old_position.y, duration=0.15)
+            except Exception:
+                pass
             if was_main_visible:
                 self.showNormal()
                 self.raise_()
@@ -642,6 +787,10 @@ class App(QMainWindow):
         if self.running: self.stop_scan()
 
     def start_scan(self):
+        if not getattr(self, "market_ready", False):
+            QMessageBox.warning(self, "Wymagana diagnostyka", "Najpierw uruchom pełną diagnostykę rynku w zakładce Skaner rynku. Item Registry i START zostaną odblokowane dopiero po potwierdzeniu siatki i co najmniej trzech tooltipów.")
+            self.tabs.setCurrentIndex(1)
+            return
         if not self.ensure_screen_consent():
             return
 
@@ -660,6 +809,12 @@ class App(QMainWindow):
         try:
             image, offset = self._capture_game_desktop()
             report = analyse_market_screen(image)
+            if not profile_matches_screen(self.cfg.get("market_profile"), image.width, image.height):
+                self.cfg.pop("market_profile", None)
+                self.save_all()
+                self.set_market_ready(False, "● ZMIENIŁA SIĘ ROZDZIELCZOŚĆ — wykonaj diagnostykę ponownie.")
+                QMessageBox.warning(self, "Wymagana ponowna diagnostyka", "Rozdzielczość ekranu różni się od tej, na której zbudowano profil rynku. START został zablokowany.")
+                return
             if not report.market_detected:
                 QMessageBox.warning(
                     self, "Nie potwierdzono rynku",
