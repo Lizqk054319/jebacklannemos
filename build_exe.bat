@@ -1,8 +1,50 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
+set "TESS=%ProgramFiles%\Tesseract-OCR"
+set "TESS_EXE=%TESS%\tesseract.exe"
+
+if not exist "%TESS_EXE%" (
+    for /f "delims=" %%i in ('where tesseract 2^>nul') do (
+        set "TESS_EXE=%%i"
+        set "TESS=%%~dpi"
+        goto :tesseract_found
+    )
+)
+:tesseract_found
+if not exist "%TESS_EXE%" (
+    echo Nie znaleziono Tesseract OCR.
+    echo Zainstaluj Tesseract z jezykami ENG i POL, a nastepnie uruchom ten skrypt ponownie.
+    pause
+    exit /b 1
+)
+
+"%TESS_EXE%" --list-langs | findstr /x "eng" >nul
+if errorlevel 1 (echo Brak jezyka ENG w Tesseract. & pause & exit /b 1)
+"%TESS_EXE%" --list-langs | findstr /x "pol" >nul
+if errorlevel 1 (echo Brak jezyka POL w Tesseract. & pause & exit /b 1)
+
+py -3.11 -m pip install --upgrade pip
 py -3.11 -m pip install -r requirements.txt pyinstaller
-py -3.11 -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 main.py
+if errorlevel 1 (echo Instalacja zaleznosci nie powiodla sie. & pause & exit /b 1)
+
+py -3.11 -m py_compile main.py market_core.py market_capture.py market_vision.py market_enchants.py market_navigation.py market_grid.py market_cards.py market_purchase.py market_inventory.py market_start.py market_history.py market_config.py
+if errorlevel 1 (echo Kontrola skladni nie powiodla sie. & pause & exit /b 1)
+
+py -3.11 -m unittest discover -s tests -v
+if errorlevel 1 (echo Testy nie przeszly. EXE nie zostanie zbudowane. & pause & exit /b 1)
+
+py -3.11 -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract --collect-all pyautogui --hidden-import market_grid --hidden-import market_cards --hidden-import market_purchase --hidden-import market_inventory --hidden-import market_start --hidden-import market_history --hidden-import market_config --add-data "%TESS%;Tesseract-OCR" main.py
 if errorlevel 1 (echo Budowanie EXE nie powiodlo sie. & pause & exit /b 1)
+
+> "dist\KosaAutoMarket\START-HERE.txt" echo KOSA AUTOMARKET
+>> "dist\KosaAutoMarket\START-HERE.txt" echo 1. Run KosaAutoMarket.exe.
+>> "dist\KosaAutoMarket\START-HERE.txt" echo 2. Open the LIFESTEALPVP market in Roblox.
+>> "dist\KosaAutoMarket\START-HERE.txt" echo 3. Approve local screen capture when prompted.
+>> "dist\KosaAutoMarket\START-HERE.txt" echo 4. Add a filter and press START SCAN on Overview.
+>> "dist\KosaAutoMarket\START-HERE.txt" echo 5. Automatic buying is not implemented.
+
+if not exist "dist\KosaAutoMarket\KosaAutoMarket.exe" (echo EXE nie zostal znaleziony po budowaniu. & pause & exit /b 1)
 echo Gotowe: dist\KosaAutoMarket\KosaAutoMarket.exe
+echo Folder zawiera tez Tesseract OCR i START-HERE.txt. Spakuj caly folder, nie sam plik EXE.
 pause
