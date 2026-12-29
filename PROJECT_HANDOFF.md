@@ -267,3 +267,9 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Nadal brak walidacji na rzeczywistych screenshotach Roblox. Automatyczny zakup, potwierdzanie zielonej wełny, kontrola ekwipunku po zakupie i automatyczny powrót do NPC nie są ukończone. Nie oznaczać projektu jako gotowego.
 - Priorytet kontynuacji: najpierw rzeczywista walidacja OCR/siatki/kart/tooltipów oraz bezpieczny przepływ transakcji z weryfikacją wyniku; dopiero potem elementy poboczne GUI. Użytkownik wymaga wyłącznie kompletnego, przetestowanego finalnego EXE i nie chce wiadomości statusowych ani buildów pośrednich.
 - Ważne ograniczenie pracy: nie ma uruchomionego procesu działającego w tle po zakończeniu odpowiedzi. Każda kolejna porcja pracy wymaga aktywnej tury/narzędzi; nie wolno twierdzić, że projekt będzie sam kontynuowany po zakończeniu tury.
+
+
+## Poprawka izolacji sesji skanera — 29.12.2026
+- Wykryto błąd: `self.seen` (klucze deduplikacji ofert) było inicjalizowane tylko przy uruchomieniu aplikacji i nie było czyszczone po kolejnym naciśnięciu START. Po ponownym skanowaniu tej samej strony oferty mogły być całkowicie pomijane jako już widziane, mimo że rozpoczęła się nowa sesja.
+- Na gałęzi `fix/reset-scan-deduplication` dodano czyszczenie zbioru tuż przed rozpoczęciem każdej jawnej sesji START. Deduplikacja nadal działa w obrębie pojedynczej sesji i cykli odświeżania.
+- Zmiana wymaga Python Checks oraz przeglądu przed scaleniem. Nie zmienia automatycznego zakupu; zakup pozostaje wyłączony.
