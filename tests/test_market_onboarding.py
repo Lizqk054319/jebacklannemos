@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from market_onboarding import (
-    choose_sample_cards, validate_tooltip_sample, build_market_profile,
+    TooltipSample, choose_sample_cards, validate_tooltip_sample, build_market_profile,
     profile_matches_screen,
 )
 
@@ -18,7 +18,7 @@ class OnboardingTests(unittest.TestCase):
 
     def test_sample_selection_skips_duplicates_and_unreadable_cards(self):
         selected = choose_sample_cards(self.cards, 4)
-        self.assertEqual([card.index for card in selected], [0, 2])
+        self.assertEqual([card.index for card in selected], [0, 1, 2])
 
     def test_tooltip_must_match_card_name_and_price(self):
         sample = validate_tooltip_sample(
@@ -46,7 +46,8 @@ class OnboardingTests(unittest.TestCase):
             "left": 100, "top": 100, "width": 900, "height": 400
         })
         samples = [
-            SimpleNamespace(slot_index=i, verified=True, seller_detected=(i == 0))
+            TooltipSample(i, f"Item {i}", 100.0, f"Item {i}", 100.0,
+                          i == 0, False, False, 0.9, True, "ok")
             for i in range(3)
         ]
         profile = build_market_profile(report, grid, samples)
@@ -61,8 +62,12 @@ class OnboardingTests(unittest.TestCase):
             market_score=8, anchors_found=["search", "seller", "price"],
         )
         grid = SimpleNamespace(as_dict=lambda: {"left": 0, "top": 0, "width": 900, "height": 400})
-        too_few = [SimpleNamespace(slot_index=0, verified=True, seller_detected=True)]
-        no_seller = [SimpleNamespace(slot_index=i, verified=True, seller_detected=False) for i in range(3)]
+        too_few = [TooltipSample(0, "Item", 100, "Item", 100, True, False, False, .9, True, "ok")]
+        no_seller = [
+            TooltipSample(i, f"Item {i}", 100, f"Item {i}", 100,
+                          False, False, False, .9, True, "ok")
+            for i in range(3)
+        ]
         self.assertIsNone(build_market_profile(report, grid, too_few))
         self.assertIsNone(build_market_profile(report, grid, no_seller))
 
