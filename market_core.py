@@ -52,6 +52,7 @@ class Listing:
     name_color: str = "unknown"
     observed_at: str = ""
     unknown_details: list[str] = field(default_factory=list)
+    tooltip_verified: bool = False
 
 
 def parse_tooltip(text: str) -> Listing:
@@ -87,6 +88,7 @@ def parse_tooltip(text: str) -> Listing:
         else:
             # Unknown tooltip text must not be silently treated as "no enchants".
             result.unknown_details.append(line)
+    result.tooltip_verified = bool(result.item and result.price is not None)
     return result
 
 
@@ -157,7 +159,7 @@ def matches_rule(listing: Listing, rule: dict) -> bool:
     wanted = [normalize_enchant(x) for x in rule.get("enchants", [])]
     actual = [normalize_enchant(x) for x in listing.enchants]
     enchant_mode = rule.get("enchant_mode", "required" if wanted else "any")
-    if enchant_mode == "none" and (actual or listing.unknown_details):
+    if enchant_mode == "none" and (not listing.tooltip_verified or actual or listing.unknown_details):
         return False
     if enchant_mode == "required" and (not wanted or any(x not in actual for x in wanted)):
         return False
