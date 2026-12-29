@@ -399,3 +399,12 @@ Eksport ustawień wywołuje `save_all()` przed utworzeniem backupu, aby obejmowa
 - Przed otwarciem oferty program wykonuje dwa niezależne odczyty tooltipa. Oba muszą potwierdzać tę samą nazwę, cenę (tolerancja 1%) i sprzedawcę; oba wymagają realnego OCR confidence co najmniej 85%, rozpoznanego tooltipa i przejścia reguły.
 - Bezpośrednio przed kliknięciem oferty program przechwytuje cały pulpit ponownie i wymaga tego samego desktop origin oraz rozpoznanego widoku rynku. Jeśli rynek/monitor się zmieni, skaner zatrzymuje się bez kliknięcia oferty.
 - Punkt NPC jest kalibrowany po potwierdzeniu przez użytkownika, że rynek i ekwipunek są zamknięte, a NPC widoczny w zwykłym widoku świata.
+
+
+## Purchase race guard — 29.12.2026
+- Before clicking a listing, the app now re-reads all visible cards from a fresh full-desktop capture and compares the exact original slot against the current slot.
+- The guard requires the same normalized full item name, price within one cent, and matching title color whenever the original color was known. Missing/ambiguous OCR or any mismatch stops the scan without clicking the listing or confirmation button.
+- This closes a stale-coordinate race where a listing could be bought by another player or the market page could change while tooltip OCR was running.
+- Added unit tests for same-slot success, changed item, changed price, changed title color, and unreadable cards. Live Roblox validation remains the user's task; auto-buy remains opt-in and OFF by default.
+
+- Final card revalidation OCR reads only the candidate's one grid slot instead of all 36 cards, reducing the time between the last screenshot and the listing click while preserving fail-closed behavior.

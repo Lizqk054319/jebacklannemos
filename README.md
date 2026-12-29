@@ -91,3 +91,12 @@ Po potwierdzeniu zakupu w dwóch klatkach ekwipunku aplikacja pyta, czy wznowić
 The optional automatic NPC return setting is OFF by default. In Settings, choose the NPC interaction point from a screenshot of the normal Roblox world view (click the NPC that opens the market), then enable the option. The calibration prompt asks you to close the market/inventory and make the NPC visible before capture. After a purchase has been confirmed in two inventory captures, close the inventory and confirm the return prompt. The app hides its own windows, clicks the saved point at most once, and requires two consecutive OCR captures that both recognize the market with unchanged desktop dimensions and monitor origin before resuming the scanner. A changed resolution/monitor origin blocks the click. If market recognition fails, the app does not retry the click or restart scanning.
 
 This automates the NPC interaction/reopening step only; it does not navigate the avatar through the game world or move the camera. The player must still be standing at the NPC with the calibrated view unchanged. The live game cycle must be tested by the player before relying on auto-buy.
+
+
+## Purchase race guard — 29.12.2026
+- Before clicking a listing, the app now re-reads all visible cards from a fresh full-desktop capture and compares the exact original slot against the current slot.
+- The guard requires the same normalized full item name, price within one cent, and matching title color whenever the original color was known. Missing/ambiguous OCR or any mismatch stops the scan without clicking the listing or confirmation button.
+- This closes a stale-coordinate race where a listing could be bought by another player or the market page could change while tooltip OCR was running.
+- Added unit tests for same-slot success, changed item, changed price, changed title color, and unreadable cards. Live Roblox validation remains the user's task; auto-buy remains opt-in and OFF by default.
+
+- Final card revalidation OCR reads only the candidate's one grid slot instead of all 36 cards, reducing the time between the last screenshot and the listing click while preserving fail-closed behavior.

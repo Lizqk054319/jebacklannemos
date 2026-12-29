@@ -9,7 +9,7 @@ from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image,missing_ocr_languages,tessdata_path_for_executable
 from market_navigation import detect_navigation_buttons, detect_market_navigation
 from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card,listing_seen_key
-from market_cards import read_visible_cards, page_signature, page_change_observed, page_return_observed
+from market_cards import read_visible_cards, read_visible_card, card_identity_matches, page_signature, page_change_observed, page_return_observed
 from market_purchase import detect_purchase_dialog, purchase_dialogs_stable
 from market_purchase_flow import authorize_purchase
 from market_inventory import analyse_inventory_screen, analyse_inventory_stable
@@ -1239,19 +1239,40 @@ class App(QMainWindow):
         # Revalidate that the same desktop origin still shows the market just
         # before opening the listing. Never click a stale grid coordinate.
         current_image, current_origin = self._capture_game_desktop()
+        current_grid = grid_bounds_in_capture(
+            (self.grid.left, self.grid.top, self.grid.width, self.grid.height),
+            current_image.size, current_origin,
+        )
         if (
             current_origin != self.card_origin
             or not profile_matches_screen(self.cfg.get("market_profile"), current_image.width, current_image.height)
             or not analyse_market_screen(current_image).market_detected
-            or grid_bounds_in_capture(
-                (self.grid.left, self.grid.top, self.grid.width, self.grid.height),
-                current_image.size, current_origin,
-            ) is None
+            or current_grid is None
         ):
             self.log("AUTO-BUY zablokowany: ekran rynku lub pozycja pulpitu zmieniły się przed kliknięciem oferty.")
             self.stop_scan()
             QMessageBox.warning(self, "Zakup zablokowany",
                 "Ekran rynku zmienił się przed kliknięciem oferty. Nie kliknięto przedmiotu ani przycisku zakupu.")
+            return True
+
+        # The market can change while tooltip OCR is running (another player
+        # may buy the listing, or the page may be sorted/refreshed). Re-read
+        # the exact slot from the fresh full-screen capture and require the
+        # same item, price and known title color before clicking it.
+        try:
+            fresh_card = read_visible_card(
+                current_image, current_grid, slot_index, self.cols.value(), self.rows.value()
+            )
+            if not card_identity_matches(card, fresh_card):
+                raise RuntimeError(
+                    "Oferta w wybranym slocie zmieniła się lub OCR nie potwierdził identycznej nazwy, ceny i koloru. "
+                    "Możliwa zmiana strony albo wykupienie oferty."
+                )
+        except Exception as error:
+            self.log("AUTO-BUY zablokowany: świeża karta nie potwierdziła tej samej oferty: " + str(error))
+            self.stop_scan()
+            QMessageBox.warning(self, "Zakup zablokowany",
+                str(error) + "\n\nNie kliknięto oferty ani przycisku potwierdzenia.")
             return True
 
         # The card click is permitted only after two matching tooltip reads

@@ -96,6 +96,35 @@ def _color_name(image: Image.Image, box: tuple[int, int, int, int]) -> str:
 
 
 
+
+def card_identity_matches(expected: VisibleCard, observed: VisibleCard,
+                          price_tolerance: float = 0.0) -> bool:
+    """Require the same exact listing identity in the same slot before a purchase click.
+
+    Names are normalized for Unicode/spacing differences, but not substring
+    matched. Price tolerance defaults to effectively exact (one cent) because
+    this is a stale-card race guard, not a fuzzy OCR matcher.
+    """
+    import unicodedata
+
+    def normalized(value: str) -> str:
+        value = unicodedata.normalize("NFKD", str(value).casefold())
+        return "".join(ch for ch in value if ch.isalnum())
+
+    expected_name = normalized(expected.item)
+    observed_name = normalized(observed.item)
+    if not expected_name or expected_name != observed_name:
+        return False
+    if expected.price is None or observed.price is None:
+        return False
+    tolerance = max(0.01, abs(float(expected.price)) * max(0.0, float(price_tolerance)))
+    if abs(float(expected.price) - float(observed.price)) > tolerance:
+        return False
+    if expected.title_color not in ("", "unknown") and observed.title_color != expected.title_color:
+        return False
+    return True
+
+
 def page_signature(cards: list[VisibleCard]) -> tuple:
     """Stable per-slot identity snapshot used to verify pagination transitions."""
     import unicodedata
@@ -129,6 +158,43 @@ def page_return_observed(before: tuple, after: tuple, min_comparable: int = 4) -
         return False
     changed = sum(a != b for a, b in pairs)
     return changed <= max(1, len(pairs) // 5)
+
+
+
+def read_visible_card(
+    image: Image.Image,
+    grid: tuple[int, int, int, int],
+    index: int,
+    columns: int = 9,
+    rows: int = 4,
+    language: str = "eng+pol",
+    min_word_confidence: float = 35.0,
+) -> VisibleCard:
+    """OCR only one selected slot for a fast final pre-click identity check."""
+    if columns < 1 or rows < 1:
+        raise ValueError("Liczba kolumn i rzędów musi być dodatnia.")
+    if index < 0 or index >= columns * rows:
+        raise ValueError("Indeks karty znajduje się poza siatką.")
+    left, top, width, height = (int(v) for v in grid)
+    if left < 0 or top < 0 or width <= 0 or height <= 0:
+        raise ValueError("Nieprawidłowy prostokąt siatki.")
+    if left + width > image.width or top + height > image.height:
+        raise ValueError("Siatka wykracza poza przechwycony obraz.")
+    row, column = divmod(index, columns)
+    cell_w, cell_h = width / columns, height / rows
+    x0 = round(left + column * cell_w)
+    y0 = round(top + row * cell_h)
+    x1 = round(left + (column + 1) * cell_w)
+    y1 = round(top + (row + 1) * cell_h)
+    crop = image.crop((x0, y0, x1, y1))
+    parsed = read_visible_cards(
+        crop, (0, 0, crop.width, crop.height), 1, 1,
+        language=language, min_word_confidence=min_word_confidence,
+    )[0]
+    return VisibleCard(
+        index, row, column, parsed.item, parsed.price, parsed.title_color,
+        parsed.confidence, parsed.raw_text, parsed.words,
+    )
 
 
 def read_visible_cards(
