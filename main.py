@@ -1106,12 +1106,30 @@ class App(QMainWindow):
                 authorization.reason + "\n\nNie kliknięto przycisku potwierdzenia. Skanowanie zatrzymano.")
             return True
 
-        # One transaction per START session: never chain purchases without a
-        # fresh user review. The green control is clicked only after all gates pass.
+        # Re-read after Confirm Delay. The dialog must still be visible and
+        # geometrically stable immediately before the only purchase click.
         time.sleep(self.confirm_slider.value() / 10.0)
+        final_image, final_offset = self._capture_game_desktop()
+        final_dialog = detect_purchase_dialog(final_image) if (
+            final_offset == second_offset and final_image.size == second_image.size
+        ) else None
+        final_authorization = authorize_purchase(
+            listing, matching_rule, second_dialog, final_dialog,
+            auto_buy_enabled=self.auto_buy.isChecked(),
+            expected_item=card.item, expected_price=card.price,
+        )
+        if not final_authorization.allowed:
+            self.log("AUTO-BUY anulowany przy ostatniej kontroli: " + final_authorization.reason)
+            self.stop_scan()
+            QMessageBox.warning(self, "Zakup anulowany",
+                final_authorization.reason + "\n\nEkran potwierdzenia zmienił się przed kliknięciem. Nie wykonano zakupu.")
+            return True
+
+        # One transaction per START session: never chain purchases without a
+        # fresh user review. Use the freshly detected green control coordinates.
         pyautogui.click(
-            authorization and second_dialog.confirm.center[0] + second_offset[0],
-            second_dialog.confirm.center[1] + second_offset[1],
+            final_dialog.confirm.center[0] + final_offset[0],
+            final_dialog.confirm.center[1] + final_offset[1],
         )
         self.log(f"Kliknięto zielone POTWIERDŹ dla {authorization.item} za {authorization.price:g}; czekam na ręczne otwarcie ekwipunku do weryfikacji.")
         self.stop_scan()
