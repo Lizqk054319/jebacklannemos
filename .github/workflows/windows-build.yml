@@ -33,7 +33,7 @@ jobs:
         run: |
           $tess = "C:\Program Files\Tesseract-OCR"
           if (!(Test-Path "$tess\tesseract.exe")) { throw "Tesseract installation not found at $tess" }
-          python -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract --collect-all pyautogui --hidden-import market_grid --hidden-import market_cards --hidden-import market_purchase --add-data "$tess;Tesseract-OCR" main.py
+          python -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract --collect-all pyautogui --hidden-import market_grid --hidden-import market_cards --hidden-import market_purchase --hidden-import market_inventory --add-data "$tess;Tesseract-OCR" main.py
       - name: Include quick-start instructions
         shell: pwsh
         run: |
@@ -41,9 +41,9 @@ jobs:
           KOSA AUTOMARKET
           1. Extract the entire ZIP to a normal folder.
           2. Run KosaAutoMarket.exe.
-          3. Open the market in Roblox.
-          4. In Skaner rynku, click AUTOMATYCZNIE WYKRYJ RYNEK and approve screen capture.
-          5. In Skaner rynku, test button detection. Continuous mode can scan the manual 9×4 grid, click green then red, and repeat; stop if positions look wrong.
+          3. On the first launch, approve local screen capture when prompted. The choice is saved in settings.
+          4. Open the LIFESTEALPVP market in Roblox and press START — AUTO WYKRYJ I SKANUJ RYNEK. The app checks the market and tries to detect the 9×4 grid automatically.
+          5. If automatic grid detection cannot confidently identify the grid, use the manual calibration fallback in the Scanner tab. Check the preview before scanning.
           6. The scanner OCRs visible card names and prices without moving the cursor, and only hovers over a basic filter match when enchantment or repair details are required. Verify OCR on the actual game UI. Automatic buying is not implemented.
           The app processes screenshots locally. Overlay account fields are user-entered.
           "@ | Set-Content dist\KosaAutoMarket\START-HERE.txt
