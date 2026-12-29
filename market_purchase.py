@@ -106,14 +106,41 @@ def _label_bounds(image: Image.Image, language: str = "eng+pol"):
         joined = _norm(" ".join(word[0] for word in words))
         x0=min(w[1] for w in words); y0=min(w[2] for w in words)
         x1=max(w[1]+w[3] for w in words); y1=max(w[2]+w[4] for w in words)
-        output.append((joined,(x0,y0,x1,y1)))
+        line_confidence = sum(
+            max(0.0, float(data["conf"][i])) for i in range(len(data["text"]))
+            if str(data["text"][i]).strip()
+            and (int(data.get("block_num", [0]*len(data["text"]))[i]),
+                 int(data.get("par_num", [0]*len(data["text"]))[i]),
+                 int(data.get("line_num", [0]*len(data["text"]))[i])) == key
+        ) / max(1, len(words))
+        output.append((joined,(x0,y0,x1,y1),min(1.0,line_confidence/100.0)))
     return output
 
 
 def detect_purchase_dialog(image: Image.Image, language: str = "eng+pol") -> PurchaseDialog | None:
     labels = _label_bounds(image, language)
-    confirm_label = next((box for text,box in labels if "potwierdz zakup" in text), None)
-    back_label = next((box for text,box in labels if text == "wroc" or "kliknij aby wrocic" in text), None)
+
+    def label_record(predicate):
+        for record in labels:
+            # Three-field records carry real Tesseract confidence. Two-field
+            # records are accepted only for older callers/tests and are treated
+            # conservatively as untrusted rather than receiving invented certainty.
+            if len(record) >= 3:
+                text, bounds, confidence = record[0], record[1], float(record[2])
+            else:
+                text, bounds, confidence = record[0], record[1], 0.0
+            if predicate(text):
+                return bounds, confidence
+        return None
+
+    confirm_record = label_record(lambda text: "potwierdz zakup" in text)
+    back_record = label_record(lambda text: text == "wroc" or "kliknij aby wrocic" in text)
+    if confirm_record is None or back_record is None:
+        return None
+    confirm_label, confirm_ocr_confidence = confirm_record
+    back_label, back_ocr_confidence = back_record
+    if min(confirm_ocr_confidence, back_ocr_confidence) < 0.85:
+        return None
     if confirm_label is None or back_label is None:
         return None
 
@@ -148,7 +175,9 @@ def detect_purchase_dialog(image: Image.Image, language: str = "eng+pol") -> Pur
     if not near(back_label,red_center,(rx,ry,rx+rw,ry+rh)):
         return None
     balance=min(ga,ra)/max(1,max(ga,ra))
-    confidence=min(.99,.78+.2*balance)
+    # Confidence is grounded in the actual OCR word confidence, then reduced
+    # by disagreement between the two independently segmented controls.
+    confidence=min(confirm_ocr_confidence,back_ocr_confidence)*balance
     if confidence < .85:
         return None
     return PurchaseDialog(
