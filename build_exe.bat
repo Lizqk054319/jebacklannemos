@@ -41,7 +41,7 @@ if errorlevel 1 (echo Budowanie EXE nie powiodlo sie. & pause & exit /b 1)
 >> "dist\KosaAutoMarket\START-HERE.txt" echo 1. Run KosaAutoMarket.exe.
 >> "dist\KosaAutoMarket\START-HERE.txt" echo 2. Open the LIFESTEALPVP market in Roblox.
 >> "dist\KosaAutoMarket\START-HERE.txt" echo 3. Approve local screen capture when prompted.
->> "dist\KosaAutoMarket\START-HERE.txt" echo 4. Run full market diagnostics in the Scanner tab; it detects the 9x4 grid and slowly hovers sample listings to verify tooltips.
+>> "dist\KosaAutoMarket\START-HERE.txt" echo 4. Open the LIFESTEALPVP market before launching the app. After screen-capture consent, full diagnostics start automatically; use the Scanner tab to retry if needed.
 >> "dist\KosaAutoMarket\START-HERE.txt" echo 5. Add filters after diagnostics pass, then press START SCAN on Overview.
 >> "dist\KosaAutoMarket\START-HERE.txt" echo 6. Automatic buying is not implemented.
 
