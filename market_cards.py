@@ -160,6 +160,43 @@ def page_return_observed(before: tuple, after: tuple, min_comparable: int = 4) -
     return changed <= max(1, len(pairs) // 5)
 
 
+
+def read_visible_card(
+    image: Image.Image,
+    grid: tuple[int, int, int, int],
+    index: int,
+    columns: int = 9,
+    rows: int = 4,
+    language: str = "eng+pol",
+    min_word_confidence: float = 35.0,
+) -> VisibleCard:
+    """OCR only one selected slot for a fast final pre-click identity check."""
+    if columns < 1 or rows < 1:
+        raise ValueError("Liczba kolumn i rzędów musi być dodatnia.")
+    if index < 0 or index >= columns * rows:
+        raise ValueError("Indeks karty znajduje się poza siatką.")
+    left, top, width, height = (int(v) for v in grid)
+    if left < 0 or top < 0 or width <= 0 or height <= 0:
+        raise ValueError("Nieprawidłowy prostokąt siatki.")
+    if left + width > image.width or top + height > image.height:
+        raise ValueError("Siatka wykracza poza przechwycony obraz.")
+    row, column = divmod(index, columns)
+    cell_w, cell_h = width / columns, height / rows
+    x0 = round(left + column * cell_w)
+    y0 = round(top + row * cell_h)
+    x1 = round(left + (column + 1) * cell_w)
+    y1 = round(top + (row + 1) * cell_h)
+    crop = image.crop((x0, y0, x1, y1))
+    parsed = read_visible_cards(
+        crop, (0, 0, crop.width, crop.height), 1, 1,
+        language=language, min_word_confidence=min_word_confidence,
+    )[0]
+    return VisibleCard(
+        index, row, column, parsed.item, parsed.price, parsed.title_color,
+        parsed.confidence, parsed.raw_text, parsed.words,
+    )
+
+
 def read_visible_cards(
     image: Image.Image,
     grid: tuple[int, int, int, int],
