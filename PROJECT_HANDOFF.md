@@ -180,3 +180,5 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Zmieniono etykietę przycisku na „START — AUTO WYKRYJ I SKANUJ RYNEK”; zaktualizowano README i instrukcję pierwszego uruchomienia.
 - To nadal wymaga walidacji na rzeczywistym screenie gry: automatyczna detekcja granic 9×4 ma obecnie testy syntetyczne. Automatyczny zakup nadal nie istnieje i nie może być oznaczany jako gotowy.
 - Następny krok: uruchomić Python Checks dla gałęzi feature, przejrzeć wynik, następnie PR do main. Po scaleniu sprawdzić Python Checks i Windows Build oraz artifact. Potem kontynuować walidację OCR kart/tooltipów i dopiero później bezpieczny flow zakupu.
+
+- Dodatkowo pierwsze uruchomienie aplikacji wywołuje teraz zgodę na przechwytywanie ekranu po pokazaniu głównego okna (zapis zgody w ustawieniach; kolejne uruchomienia nie pytają ponownie). Zmiana znajduje się w commicie `cf3fb426302bec2df813edc5fa63889ffd5ce6c1`; wymaga ponownego CI dla najnowszego head PR #4.
