@@ -408,3 +408,9 @@ Eksport ustawień wywołuje `save_all()` przed utworzeniem backupu, aby obejmowa
 - Added unit tests for same-slot success, changed item, changed price, changed title color, and unreadable cards. Live Roblox validation remains the user's task; auto-buy remains opt-in and OFF by default.
 
 - Final card revalidation OCR reads only the candidate's one grid slot instead of all 36 cards, reducing the time between the last screenshot and the listing click while preserving fail-closed behavior.
+
+
+## Roblox foreground focus guard — 29.12.2026
+- Review po PR #13 wykazał, że helpery przechwytujące pulpit przywracały okno aplikacji przez `raise_()` i `activateWindow()`. Mogło to przejąć pierwszy plan z Roblox i sprawić, że kolejne ruchy/kliknięcia trafiały w okno aplikacji zamiast gry.
+- Zmieniono przywracanie okien po capture: aplikacja odzyskuje widoczność, ale nie wymusza aktywacji ani przejęcia fokusu. Jawne STOP nadal przywraca okno aplikacji użytkownikowi.
+- Zmiana obejmuje przechwytywanie pulpitu, wykrywanie kontrolek nawigacji, odczyt sygnatury strony oraz powrót NPC. Wymaga walidacji Actions i testu użytkownika na Robloxie.

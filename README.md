@@ -100,3 +100,7 @@ This automates the NPC interaction/reopening step only; it does not navigate the
 - Added unit tests for same-slot success, changed item, changed price, changed title color, and unreadable cards. Live Roblox validation remains the user's task; auto-buy remains opt-in and OFF by default.
 
 - Final card revalidation OCR reads only the candidate's one grid slot instead of all 36 cards, reducing the time between the last screenshot and the listing click while preserving fail-closed behavior.
+
+
+### Zachowanie fokusu Roblox
+Po przechwyceniu pulpitu aplikacja przywraca własne okno bez wymuszania przejęcia fokusu. Dzięki temu Roblox może pozostać na pierwszym planie podczas odczytu tooltipów i obsługi widocznych kontrolek. Przycisk STOP nadal przywraca okno aplikacji.
