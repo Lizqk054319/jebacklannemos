@@ -321,7 +321,7 @@ class App(QMainWindow):
             QMessageBox.information(self,"Kalibracja rynku","Nie ma zapisanej siatki do usunięcia."); return
         answer=QMessageBox.question(self,"Usunąć kalibrację?","Usunąć zapisane współrzędne siatki rynku? Przy następnym skanowaniu trzeba będzie wykryć ją ponownie lub zaznaczyć ręcznie.",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
         if answer!=QMessageBox.Yes:return
-        self.grid=None; self.cfg.pop("market_grid",None); self.cfg.pop("market_grid_detection",None); self.save_all(); self.grid_status()
+        self.grid=None; self.cfg.pop("market_grid",None); self.cfg.pop("market_grid_detection",None); self.cfg.pop("market_profile",None); self.save_all(); self.set_market_ready(False,"● SIATKA ZRESETOWANA — pełna diagnostyka wymagana ponownie."); self.grid_status()
         self.log("Usunięto zapisaną kalibrację siatki rynku.")
     def grid_status(self):
         self.grid_label.setText("SIATKA USTAWIONA" if self.grid else "BRAK SIATKI — auto-detekcja przy START")
