@@ -440,9 +440,8 @@ class App(QMainWindow):
             return capture_desktop()
         finally:
             if was_main_visible:
+                # Restore visibility without stealing foreground focus from Roblox.
                 self.showNormal()
-                self.raise_()
-                self.activateWindow()
             if was_overlay_visible:
                 self.overlay.refresh()
                 self.overlay.show()
@@ -849,9 +848,8 @@ class App(QMainWindow):
             return pair,offset
         finally:
             if was_main_visible:
+                # Restore visibility without stealing foreground focus from Roblox.
                 self.showNormal()
-                self.raise_()
-                self.activateWindow()
             if was_overlay_visible:
                 self.overlay.refresh()
                 self.overlay.show()
@@ -1040,9 +1038,8 @@ class App(QMainWindow):
             return page_signature(cards)
         finally:
             if was_main_visible:
+                # Restore visibility without stealing foreground focus from Roblox.
                 self.showNormal()
-                self.raise_()
-                self.activateWindow()
             if was_overlay_visible:
                 self.overlay.refresh()
                 self.overlay.show()
@@ -1434,9 +1431,8 @@ class App(QMainWindow):
             failure = str(error)
         finally:
             if was_main_visible:
+                # Restore visibility without stealing foreground focus from Roblox.
                 self.showNormal()
-                self.raise_()
-                self.activateWindow()
             if was_overlay_visible:
                 self.overlay.refresh()
                 self.overlay.show()
