@@ -15,6 +15,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 - Listing parser for item, price, seller, enchantments, repairs and expiry where OCR can read them.
 - Filters for item name, maximum price, required enchantments and repair range, exact-name matching, default exclusion of detected colorful/custom names, and optional title-color matching. Color recognition is OCR/image-based and must be validated on the live game UI.
 - Floating overlay with manually entered Roblox nickname, balance, purchase count and profit/loss text.
+- History search is case-insensitive across item, seller, enchant and price-group columns; CSV export uses UTF-8 with BOM and preserves Polish text/enchantment lists. History clearing is confirmed before deletion.
 - Manual purchase history plus comparable-item price summaries (sample count, median, minimum, maximum, newest sample and oldest sample), separated by enchantment/repair/name-color signature. Legacy records without dates remain undated.
 - Confirmed LIFESTEALPVP enchant catalogue in `market_enchants.py`: Niepodpalenie, Szybkość, Spowolnienie, Wytrzymałość, Otrucie and Obrażenia krytyczne. These names were supplied by the player. Texture-to-enchant mapping is not claimed until reference screenshots are captured from the game.
 
@@ -47,6 +48,8 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 ## Build and tests
 
 GitHub Actions builds the Windows executable and bundles Tesseract OCR plus the Polish `pol.traineddata` language pack. The artifact is named `KosaAutoMarket-Windows`. The build verifies that Tesseract reports both `eng` and `pol` before packaging.
+
+The test suite includes `tests/test_market_history.py` for history search and CSV export, including Unicode and legacy records with missing enchantment metadata.
 
 Run unit tests:
 ```bash
