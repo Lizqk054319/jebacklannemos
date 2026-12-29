@@ -178,7 +178,7 @@ class App(QMainWindow):
         self.refresh_stop_btn=QPushButton("■ STOP"); self.refresh_stop_btn.setObjectName("stop"); self.refresh_stop_btn.setEnabled(False); self.refresh_stop_btn.clicked.connect(self.stop_page_refresh)
         rr.addWidget(self.detect_nav_btn); rr.addWidget(self.refresh_start_btn); rr.addWidget(self.refresh_stop_btn); rl.addLayout(rr)
         self.refresh_status=QLabel("Odświeżanie wyłączone."); self.refresh_status.setWordWrap(True); rl.addWidget(self.refresh_status); v.addWidget(rc)
-        note=QLabel("OCR kart działa bez hovera dla nazwy i ceny. Tooltip jest używany selektywnie do szczegółów. Automatyczny zakup pozostaje wyłączony do czasu wdrożenia i walidacji bezpiecznego potwierdzenia."); note.setWordWrap(True); note.setStyleSheet("background:#21182c;border:1px solid #49345f;border-radius:9px;padding:12px"); v.addWidget(note); v.addStretch(); self.tabs.addTab(p,"Skaner rynku")
+        note=QLabel("OCR kart działa bez hovera dla nazwy i ceny. Tooltip jest używany do weryfikacji szczegółów i auto-buy. Automatyczny zakup jest domyślnie wyłączony, wymaga osobnego potwierdzenia przy każdym START i zatrzymuje skan po maksymalnie jednej transakcji."); note.setWordWrap(True); note.setStyleSheet("background:#21182c;border:1px solid #49345f;border-radius:9px;padding:12px"); v.addWidget(note); v.addStretch(); self.tabs.addTab(p,"Skaner rynku")
     def make_filters(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DODAJ FILTR"))
         row=QHBoxLayout(); self.item=QLineEdit(); self.item.setPlaceholderText("Np. Diamond Helmet"); self.limit=QDoubleSpinBox(); self.limit.setRange(0,999999999); self.limit.setValue(5000); self.limit.setPrefix("$ "); row.addWidget(self.item,3); row.addWidget(self.limit,1); l.addLayout(row)
@@ -866,11 +866,19 @@ class App(QMainWindow):
 
         if not self.rules:QMessageBox.warning(self,"Brak filtrów","Dodaj przynajmniej jeden filtr w zakładce Filtry."); self.tabs.setCurrentIndex(2); return
         if not self.check_ocr():return
+        if self.auto_buy.isChecked():
+            answer=QMessageBox.warning(
+                self,"POTWIERDŹ AUTO-BUY NA TĘ SESJĘ",
+                "Automatyczny zakup jest włączony. W tej sesji program może kupić MAKSYMALNIE JEDNĄ ofertę po przejściu wszystkich kontroli OCR i kliknąć wyłącznie zielone POTWIERDŹ. Po próbie zakupowej skanowanie zatrzyma się. Po kliknięciu potwierdzenia musisz ręcznie otworzyć ekwipunek do weryfikacji. Jeśli nie chcesz kupować, anuluj i wyłącz AUTO-BUY w Settings.",
+                QMessageBox.Yes|QMessageBox.No,QMessageBox.No,
+            )
+            if answer!=QMessageBox.Yes:return
         if self.auto_refresh_scan.isChecked():
             pair,_=self._navigation_pair()
             if pair is None:
                 QMessageBox.warning(self,"Brak przycisków","Tryb ciągły wymaga jednoznacznego wykrycia czerwonego i zielonego przycisku. Niczego nie kliknięto."); return
-            answer=QMessageBox.question(self,"Potwierdź tryb ciągły",f"Po każdym skanowaniu siatki program kliknie zielony przycisk {pair.next}, poczeka, ponownie wykryje kontrolki i kliknie czerwony {pair.previous}. Potem rozpocznie kolejny skan. Zakupy są wyłączone. Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+            mode_note = (" AUTO-BUY może wykonać maksymalnie jeden zakup i zatrzyma skanowanie." if self.auto_buy.isChecked() else " Zakupy pozostają wyłączone.")
+            answer=QMessageBox.question(self,"Potwierdź tryb ciągły",f"Po każdym skanowaniu siatki program kliknie zielony przycisk {pair.next}, poczeka, ponownie wykryje kontrolki i kliknie czerwony {pair.previous}. Potem rozpocznie kolejny skan.{mode_note} Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
             if answer!=QMessageBox.Yes:return
         # Deduplication is scoped to one explicit START session. Keeping keys from
         # a previous run would silently suppress every previously scanned slot.
