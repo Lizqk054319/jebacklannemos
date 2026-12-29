@@ -191,9 +191,10 @@ class App(QMainWindow):
         row=QHBoxLayout(); self.minrep_enabled=QCheckBox("Min"); self.minrep=QSpinBox(); self.minrep.setRange(0,999); self.minrep.setPrefix("Naprawy min: "); self.maxrep_enabled=QCheckBox("Max"); self.maxrep=QSpinBox(); self.maxrep.setRange(0,999); self.maxrep.setPrefix("Naprawy max: ")
         self.add_rule_btn=QPushButton("＋  DODAJ DO REGISTRY"); self.add_rule_btn.setObjectName("go"); self.add_rule_btn.clicked.connect(self.add_rule)
         row.addWidget(self.minrep_enabled); row.addWidget(self.minrep); row.addWidget(self.maxrep_enabled); row.addWidget(self.maxrep); row.addWidget(self.add_rule_btn); l.addLayout(row); v.addWidget(f)
-        self.rules_table=QTableWidget(0,7); self.rules_table.setHorizontalHeaderLabels(["ITEM / TARGET","MAX PRICE","ENCHANTS","REPAIRS","NAME RULE","COLOR","STATUS"]); self.style_table(self.rules_table); self.rules_table.setSelectionMode(QAbstractItemView.SingleSelection); v.addWidget(self.rules_table,1)
-        row=QHBoxLayout(); edit=QPushButton("EDYTUJ"); edit.clicked.connect(self.edit_rule); duplicate=QPushButton("DUPLIKUJ"); duplicate.clicked.connect(self.duplicate_rule); rm=QPushButton("USUŃ"); rm.clicked.connect(self.remove_rule); tg=QPushButton("WŁĄCZ / WYŁĄCZ"); tg.clicked.connect(self.toggle_rule)
-        row.addWidget(edit); row.addWidget(duplicate); row.addWidget(rm); row.addWidget(tg); row.addStretch(); v.addLayout(row); self.tabs.addTab(p,"ITEM REGISTRY")
+        searchrow=QHBoxLayout(); self.rule_search=QLineEdit(); self.rule_search.setPlaceholderText("Filtruj registry po nazwie, enchantach lub kolorze…"); self.rule_search.textChanged.connect(self.filter_rules); searchrow.addWidget(self.rule_search); v.addLayout(searchrow)
+        self.rules_table=QTableWidget(0,7); self.rules_table.setHorizontalHeaderLabels(["ITEM / TARGET","MAX PRICE","ENCHANTS","REPAIRS","NAME RULE","COLOR","STATUS"]); self.style_table(self.rules_table); self.rules_table.setSelectionMode(QAbstractItemView.SingleSelection); self.rules_table.cellDoubleClicked.connect(lambda row,col:self.edit_rule()); v.addWidget(self.rules_table,1)
+        row=QHBoxLayout(); edit=QPushButton("EDYTUJ"); edit.clicked.connect(self.edit_rule); duplicate=QPushButton("DUPLIKUJ"); duplicate.clicked.connect(self.duplicate_rule); rm=QPushButton("USUŃ"); rm.clicked.connect(self.remove_rule); tg=QPushButton("WŁĄCZ / WYŁĄCZ"); tg.clicked.connect(self.toggle_rule); cancel=QPushButton("WYCZYŚĆ FORMULARZ"); cancel.clicked.connect(self.cancel_rule_edit)
+        row.addWidget(edit); row.addWidget(duplicate); row.addWidget(rm); row.addWidget(tg); row.addWidget(cancel); row.addStretch(); v.addLayout(row); self.tabs.addTab(p,"ITEM REGISTRY")
     def make_account(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DANE DO OVERLAYA"))
         note=QLabel("Nick i saldo wpisujesz ręcznie. Program nie loguje się na konto Roblox. Zakupy dopisujesz po potwierdzeniu w grze."); note.setWordWrap(True); note.setStyleSheet(f"color:{MUTED}"); l.addWidget(note)
@@ -830,10 +831,12 @@ class App(QMainWindow):
     def _rule_from_form(self,enabled=True):
         return {"item":self.item.text().strip(),"limit":self.limit.value(),"enchants":[x.strip() for x in self.enchants.text().split(",") if x.strip()],"enchant_mode":self.enchant_mode.currentData(),"min_repairs":self.minrep.value() if self.minrep_enabled.isChecked() else None,"max_repairs":self.maxrep.value() if self.maxrep_enabled.isChecked() else None,"exact_name":self.exact_name.isChecked(),"ignore_named":self.ignore_named.isChecked(),"name_color":self.name_color.currentData() or None,"enabled":enabled}
     def _clear_rule_form(self):
-        self.item.clear(); self.enchants.clear(); self.exact_name.setChecked(False); self.ignore_named.setChecked(True)
-        self.minrep_enabled.setChecked(False); self.maxrep_enabled.setChecked(False); self.enchant_mode.setCurrentIndex(0); self.name_color.setCurrentIndex(0)
+        self.item.clear(); self.enchants.clear(); self.limit.setValue(5000); self.exact_name.setChecked(False); self.ignore_named.setChecked(True)
+        self.minrep_enabled.setChecked(False); self.maxrep_enabled.setChecked(False); self.minrep.setValue(0); self.maxrep.setValue(0); self.enchant_mode.setCurrentIndex(0); self.name_color.setCurrentIndex(0)
         self.add_rule_btn.setText("＋  DODAJ DO REGISTRY"); self.add_rule_btn.setObjectName("go"); self.add_rule_btn.style().unpolish(self.add_rule_btn); self.add_rule_btn.style().polish(self.add_rule_btn)
         self.editing_rule_index=None
+    def cancel_rule_edit(self):
+        self._clear_rule_form(); self.rules_table.clearSelection()
     def add_rule(self):
         name=self.item.text().strip()
         if not name:QMessageBox.warning(self,"Item Registry","Wpisz nazwę przedmiotu."); return
@@ -857,8 +860,8 @@ class App(QMainWindow):
     def duplicate_rule(self):
         index=self.rules_table.currentRow()
         if index<0 or index>=len(self.rules):QMessageBox.information(self,"Item Registry","Najpierw wybierz filtr z listy."); return
-        duplicate=dict(self.rules[index]); duplicate["enchants"]=list(self.rules[index].get("enchants",[])); duplicate["item"]=duplicate.get("item","")+" (kopia)"
-        self.rules.append(duplicate); self.save_all(); self.refresh_tables(); self.rules_table.selectRow(len(self.rules)-1)
+        duplicate=dict(self.rules[index]); duplicate["enchants"]=list(self.rules[index].get("enchants",[]))
+        self.rules.append(duplicate); self.save_all(); self.refresh_tables(); self.rules_table.selectRow(len(self.rules)-1); self.log(f"Zduplikowano regułę: {duplicate.get('item','')}.")
     def remove_rule(self):
         r=self.rules_table.currentRow()
         if r>=0:
@@ -895,6 +898,14 @@ class App(QMainWindow):
             for row in range(table.rowCount()):
                 values=[table.item(row,col).text() for col in range(table.columnCount()) if table.item(row,col)]
                 table.setRowHidden(row,bool(query) and query not in " ".join(values).casefold())
+        if hasattr(self,"history_count"):
+            visible=sum(1 for row in range(self.histtable.rowCount()) if not self.histtable.isRowHidden(row))
+            self.history_count.setText(f"{visible}/{len(self.history)} widocznych obserwacji")
+    def filter_rules(self,text=None):
+        query=(self.rule_search.text() if text is None else text).strip().casefold()
+        for row in range(self.rules_table.rowCount()):
+            values=[self.rules_table.item(row,col).text() for col in range(self.rules_table.columnCount()) if self.rules_table.item(row,col)]
+            self.rules_table.setRowHidden(row,bool(query) and query not in " ".join(values).casefold())
     def export_history_csv(self):
         if not self.history:
             QMessageBox.information(self,"Eksport historii","Historia jest pusta."); return
@@ -927,8 +938,9 @@ class App(QMainWindow):
             self.kpi_prices.setText(str(len(price_summary([Listing(item=x.get("item",""),price=x.get("price"),enchants=x.get("enchants",[]),repairs=x.get("repairs"),name_color=x.get("name_color","unknown")) for x in self.history]))))
         self.rules_table.setRowCount(0)
         for r in self.rules:
-            i=self.rules_table.rowCount(); self.rules_table.insertRow(i); vals=[r.get("item",""),r.get("limit",""),", ".join(r.get("enchants",[])) + " [" + {"any":"DOWOLNE","none":"BRAK","required":"WYMAGANE"}.get(r.get("enchant_mode","required" if r.get("enchants") else "any"),"DOWOLNE") + "]",f"{r.get('min_repairs') if r.get('min_repairs') is not None else '—'}–{r.get('max_repairs') if r.get('max_repairs') is not None else '—'}","DOKŁADNA" if r.get("exact_name") else ("IGNORUJ" if r.get("ignore_named",True) else "DOWOLNA"),r.get("name_color") or "—","TAK" if r.get("enabled",True) else "NIE"]
+            i=self.rules_table.rowCount(); self.rules_table.insertRow(i); vals=[r.get("item",""),r.get("limit",""),", ".join(r.get("enchants",[])) + " [" + {"any":"DOWOLNE","none":"BRAK","required":"WYMAGANE"}.get(r.get("enchant_mode","required" if r.get("enchants") else "any"),"DOWOLNE") + "]",f"{r.get('min_repairs') if r.get('min_repairs') is not None else '—'}–{r.get('max_repairs') if r.get('max_repairs') is not None else '—'}","DOKŁADNA" if r.get("exact_name") else ("IGNORUJ" if r.get("ignore_named",True) else "DOWOLNA"),r.get("name_color") or "—","AKTYWNY" if r.get("enabled",True) else "PAUZA"]
             for c,x in enumerate(vals):self.rules_table.setItem(i,c,QTableWidgetItem(str(x)))
+        if hasattr(self,"rule_search"):self.filter_rules()
         self.histtable.setRowCount(0)
         for r in reversed(self.history[-500:]):
             i=self.histtable.rowCount(); self.histtable.insertRow(i); vals=[r.get("time",""),r.get("item",""),r.get("price",""),r.get("seller",""),", ".join(r.get("enchants",[])),r.get("repairs","—"),r.get("name_color","unknown"),r.get("expires","")]
