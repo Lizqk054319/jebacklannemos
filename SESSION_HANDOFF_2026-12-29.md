@@ -80,3 +80,6 @@ Po scaleniu PR #7 rozpoczęto branch `feature/market-workflow-ux-hardening`.
 - GUI Settings: przycisk cofnięcia zapisanej zgody na przechwytywanie pulpitu oraz resetu kalibracji rynku.
 - Oba workflow kompilują `market_config.py`; Windows PyInstaller ma jawny hidden-import.
 - PR #8 nadal wymaga świeżego, końcowego CI po ostatnich commitach; nie scalać przed success.
+
+### Lokalny build Windows — 29.12.2026
+`build_exe.bat` został zaktualizowany: wymaga Tesseract z `eng` i `pol`, instaluje zależności, kompiluje wszystkie moduły (w tym `market_history.py` i `market_config.py`), uruchamia pełny unittest suite, a dopiero potem tworzy folder PyInstaller z dołączonym Tesseract OCR i `START-HERE.txt`. Skrypt kończy się błędem przed budowaniem, jeśli kontrola składni/testy nie przejdą.
