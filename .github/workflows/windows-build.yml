@@ -25,6 +25,8 @@ jobs:
           $tess = "C:\Program Files\Tesseract-OCR"
           Invoke-WebRequest -Uri "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/pol.traineddata" -OutFile "$tess\tessdata\pol.traineddata"
           if (!(Test-Path "$tess\tessdata\pol.traineddata")) { throw "Polish OCR language data was not installed." }
+          $languages = & "$tess\tesseract.exe" --list-langs 2>&1
+          if (($languages -join "`n") -notmatch "(?m)^eng$" -or ($languages -join "`n") -notmatch "(?m)^pol$") { throw "Tesseract must report both eng and pol language packs." }
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
