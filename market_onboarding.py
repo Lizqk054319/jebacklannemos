@@ -6,10 +6,12 @@ The module plans a small set of hover samples and validates each tooltip against
 the card that was actually under the pointer. It never clicks or purchases.
 """
 from dataclasses import dataclass, asdict
-import re
 import unicodedata
 
 from market_core import Listing, parse_tooltip, tooltip_matches_card
+
+
+MIN_TOOLTIP_CONFIDENCE = 0.55
 
 
 @dataclass(frozen=True)
@@ -61,7 +63,8 @@ def choose_sample_cards(cards, limit: int = 4):
 
 def validate_tooltip_sample(card, tooltip_text: str, confidence: float = 0.0) -> TooltipSample:
     listing: Listing = parse_tooltip(tooltip_text or "")
-    matches = bool(
+    confidence = max(0.0, min(1.0, float(confidence)))
+    card_matches = bool(
         listing.tooltip_verified
         and tooltip_matches_card(
             str(getattr(card, "item", "")),
@@ -70,9 +73,13 @@ def validate_tooltip_sample(card, tooltip_text: str, confidence: float = 0.0) ->
             float(listing.price or 0),
         )
     )
-    reason = "Tooltip zgodny z kartą." if matches else (
-        "Tooltip nie zawiera jednocześnie zgodnej nazwy i ceny karty."
-    )
+    verified = card_matches and confidence >= MIN_TOOLTIP_CONFIDENCE
+    if not card_matches:
+        reason = "Tooltip nie zawiera jednocześnie zgodnej nazwy i ceny karty."
+    elif confidence < MIN_TOOLTIP_CONFIDENCE:
+        reason = f"Pewność OCR {confidence:.0%} jest niższa od wymaganego progu {MIN_TOOLTIP_CONFIDENCE:.0%}."
+    else:
+        reason = "Tooltip zgodny z kartą i wystarczająca pewność OCR."
     return TooltipSample(
         slot_index=int(getattr(card, "index", -1)),
         item=str(getattr(card, "item", "")),
@@ -82,8 +89,8 @@ def validate_tooltip_sample(card, tooltip_text: str, confidence: float = 0.0) ->
         seller_detected=bool(listing.seller),
         repairs_detected=listing.repairs is not None,
         enchants_detected=bool(listing.enchants),
-        confidence=max(0.0, min(1.0, float(confidence))),
-        verified=matches,
+        confidence=confidence,
+        verified=verified,
         reason=reason,
         seller=listing.seller,
         expires=listing.expires,
@@ -99,7 +106,11 @@ def build_market_profile(report, grid, samples, min_verified: int = 3) -> dict |
     """Return a readiness profile only after stable market + grid + tooltip evidence."""
     if not getattr(report, "market_detected", False) or grid is None:
         return None
-    verified = [sample for sample in samples if getattr(sample, "verified", False)]
+    verified = [
+        sample for sample in samples
+        if getattr(sample, "verified", False)
+        and float(getattr(sample, "confidence", 0.0)) >= MIN_TOOLTIP_CONFIDENCE
+    ]
     if len(verified) < max(1, int(min_verified)):
         return None
     if len({sample.slot_index for sample in verified}) != len(verified):
