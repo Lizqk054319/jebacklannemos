@@ -25,6 +25,13 @@ class TooltipSample:
     confidence: float
     verified: bool
     reason: str
+    seller: str = ""
+    expires: str = ""
+    repairs: int | None = None
+    enchants: tuple[str, ...] = ()
+    stats: tuple[str, ...] = ()
+    unknown_details: tuple[str, ...] = ()
+    name_color: str = "unknown"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -78,6 +85,13 @@ def validate_tooltip_sample(card, tooltip_text: str, confidence: float = 0.0) ->
         confidence=max(0.0, min(1.0, float(confidence))),
         verified=matches,
         reason=reason,
+        seller=listing.seller,
+        expires=listing.expires,
+        repairs=listing.repairs,
+        enchants=tuple(listing.enchants),
+        stats=tuple(listing.stats),
+        unknown_details=tuple(listing.unknown_details),
+        name_color=str(getattr(card, "title_color", "unknown")),
     )
 
 
