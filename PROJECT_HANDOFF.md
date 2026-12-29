@@ -373,3 +373,12 @@ Eksport ustawień wywołuje `save_all()` przed utworzeniem backupu, aby obejmowa
 - If initial authorization fails, it does not click confirm and stops scanning. If authorization passes, it waits Confirm Delay, takes a fresh third dialog capture, and re-runs the authorization gate against the second and third captures immediately before clicking only the freshly detected green control. Any changed screen, geometry, OCR or control position cancels the click. It then stops scanning after one transaction.
 - After confirmation, user is asked to open the Roblox inventory manually, hover the purchased item to expose its name tooltip, and return to the app. The app captures two frames and calls `analyse_inventory_stable`; only an exact item name seen in both frames with the inventory anchor is added to the purchase ledger. If verification fails or is skipped, no purchase is recorded as successful.
 - Important remaining limits: no automated inventory-key press (game controls not assumed), no automatic NPC return, no repeated purchase loop, and no validation against a real Roblox screenshot yet. Auto-buy remains opt-in and should be tested manually with a low-value item first.
+
+
+## Guided market resume — 29.12.2026
+- PR #10 „Wire fail-closed visible auto-buy and inventory verification” scalony do main; merge commit `2191146a65c817e842f6e886699b16e6601d7ca6`.
+- Python Checks run `52559357374` SUCCESS; Windows Build run `52559357361` SUCCESS. To walidacja kodu/packagingu, nie końcowy release.
+- Auto-buy jest opt-in i domyślnie OFF. Ścieżka wymaga tooltip OCR >=85%, zgodności nazwy/ceny z kartą, sprzedawcy, aktywnej reguły, dwóch stabilnych odczytów dialogu i trzeciego świeżego odczytu bezpośrednio przed kliknięciem zielonej kontrolki.
+- Po jednym zakupie skaner zatrzymuje się. Użytkownik ręcznie otwiera ekwipunek, najeżdża na kupiony item, a aplikacja potwierdza dokładną nazwę w dwóch klatkach przed dopisaniem do rejestru.
+- Nowy branch `feature/guided-market-resume`: po pozytywnej weryfikacji pyta, czy kontynuować. Użytkownik ręcznie wraca do NPC, otwiera rynek, przełącza się do aplikacji i potwierdza wznowienie. `start_scan()` ponownie waliduje rynek/profil/siatkę przed następną sesją. Bez automatycznego klikania NPC i bez zgadywania klawisza interakcji.
+- PR #11 obejmuje tę zmianę i aktualizację README/handoff. Nadal nie ma walidacji na rzeczywistym zrzucie Roblox. Wymagane: screenshot rynku, tooltipów, przycisków stron, dialogu zakupu i ekwipunku z docelowego ekranu; przetestować na taniej ofercie.

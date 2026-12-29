@@ -24,15 +24,15 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 1. Validate the red/green page-button detector, page-change verification, grid detector and card OCR against real LIFESTEALPVP screenshots and tune them for the user's UI scale.
 2. Validate visible listing-card OCR, prices, title colors and tooltip matching against real listing screenshots.
 3. Add per-item enchant, custom display-name and name-color matching.
-4. Add a cautious purchase flow only after the listing, selected item and green confirmation control can be distinguished reliably.
+4. Validate the connected opt-in purchase flow on real Roblox screenshots, starting with a low-value item and auto-buy disabled until the visual detectors are proven on the user's display.
 
 ## Important limitations
 
 - Automatic 9×4 grid detection remains experimental. It has synthetic-image tests, not validation against a live game screenshot. If it refuses the live screen, use manual calibration as a fallback.
 - Page refresh is implemented as a guarded experimental feature, but its colour-based button detection has only synthetic unit-test coverage so far. It must be validated in the actual game before relying on it.
 - Visible-card OCR accuracy and title/color parsing still require validation against the actual game UI; unreadable cards are skipped rather than guessed.
-- A fail-closed purchase-dialog recognizer checks the Polish confirmation/back labels and green-left/red-right button layout. The diagnostic requires two consecutive captures with closely matching control positions and bounds; it remains read-only and does not click or buy anything. Automatic purchase execution is not implemented.
-- The inventory OCR verifier requires the exact item-name token sequence to be spatially coherent on one visual line. It remains a manual diagnostic and is not wired to an automatic purchase flow.
+- The purchase flow is connected to the scanner behind a separate, default-off auto-buy opt-in. Before opening a listing it requires high-confidence tooltip OCR, exact card/tooltip name and price agreement, a recognized seller and a matching enabled rule. It then requires two stable confirmation-dialog captures and a third fresh capture immediately before clicking only the detected green confirmation control. It stops after one transaction. Afterward the user manually opens the inventory and hovers the item tooltip; only two stable exact-name OCR captures add the purchase to the ledger.
+- The inventory OCR verifier requires the inventory anchor plus an exact, spatially coherent item-name token sequence on one visual line in two stable captures. The user must manually open inventory and hover the purchased item to expose its name tooltip.
 - It uses ordinary visible UI interaction only. It does not inject code, inspect Roblox memory, use hidden RemoteEvents or bypass game protections.
 - Nickname, balance and profit/loss are entered by the user; the overlay does not log into Roblox or extract account credentials.
 - OCR accuracy depends on UI scale, display resolution and text clarity. Detection must be validated in the actual game before treating it as reliable.
@@ -70,3 +70,17 @@ Ta procedura jest nowym etapem automatycznego onboardingu, ale nadal wymaga test
 
 ### Kryterium pewności OCR
 Wynik tooltipa jest uznawany za potwierdzony tylko wtedy, gdy nazwa i cena zgadzają się z kartą, a średnia pewność OCR wynosi co najmniej 55%. Niższa pewność blokuje zaliczenie diagnostyki.
+
+
+## Kontynuacja po zakupie — aktualny workflow
+
+Po potwierdzeniu zakupu w dwóch klatkach ekwipunku aplikacja pyta, czy wznowić skanowanie. Aby kontynuować, użytkownik przełącza się do Roblox, ręcznie otwiera rynek u NPC i wraca do aplikacji przez Alt+Tab. Po wybraniu TAK program ponownie sprawdza widoczny rynek, rozdzielczość i zapisany profil/siatkę, a dopiero potem uruchamia nową sesję. Aplikacja nie zgaduje pozycji NPC, nie wciska nieznanego klawisza interakcji i nie klika w świat gry.
+
+## Co trzeba jeszcze zrobić przed codziennym użyciem
+
+- Przetestować rozpoznawanie rynku, siatki 9×4, kart, kolorów nazw, tooltipów, przycisków stron i dialogu zakupu na prawdziwych zrzutach z gry w docelowej rozdzielczości i skali UI.
+- Zweryfikować polskie/angielskie OCR dla sześciu ksiąg, napraw, cen skróconych (np. 1.1k), sprzedawcy i nazw custom.
+- Przetestować zakup na tanim przedmiocie: najpierw auto-buy OFF i same diagnostyki; dopiero po sprawdzeniu wszystkich pozycji włączyć auto-buy.
+- Zmierzyć czy po zakupie przedmiot da się stabilnie rozpoznać w ekwipunku przez jego tooltip. Bez tego program nie dopisze zakupu do rejestru.
+- Automatyczny powrót do NPC nadal nie istnieje. Aktualnie powrót jest prowadzony ręcznie z ponowną walidacją ekranu; do automatyzacji potrzebne są rzeczywiste zrzuty NPC, jego położenie/rozpoznawalny wygląd i potwierdzony klawisz interakcji.
+- Dopiero po powyższych testach można bezpiecznie rozważyć pętlę wielu zakupów bez ręcznego potwierdzania każdego powrotu.
