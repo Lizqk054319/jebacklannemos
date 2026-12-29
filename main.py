@@ -1143,7 +1143,7 @@ class App(QMainWindow):
         self.stop_scan()
         answer = QMessageBox.question(
             self, "Sprawdź zakup w ekwipunku",
-            f"Potwierdzenie zostało kliknięte dla {authorization.item}. Otwórz teraz ekwipunek w Robloxie (przełącz się Alt+Tab), a następnie wróć tutaj i wybierz TAK. Aplikacja wykona dwa odczyty OCR. Nie zakładam żadnego skrótu klawiszowego ani nie uznaję samego kliknięcia za udany zakup.",
+            f"Potwierdzenie zostało kliknięte dla {authorization.item}. Przełącz się Alt+Tab do Roblox, otwórz ekwipunek i najedź kursorem na kupiony przedmiot, aby wyświetlić jego tooltip z nazwą. Zostaw tooltip widoczny, wróć Alt+Tab tutaj i wybierz TAK. Aplikacja wykona dwa odczyty OCR. Nie zakładam żadnego skrótu klawiszowego ani nie uznaję samego kliknięcia za udany zakup.",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if answer == QMessageBox.Yes:
