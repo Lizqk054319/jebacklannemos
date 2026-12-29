@@ -1162,6 +1162,24 @@ class App(QMainWindow):
         self.index+=1; self.overlay.refresh()
         if self.index<total:self.timer.start(100)
         else:self.scan_step()
+    def _read_purchase_tooltip(self, x, y, card):
+        """Return parsed tooltip evidence and real Tesseract confidence."""
+        try:
+            image = capture_tooltip_near(x, y)
+            text = ocr_image(image)
+            data = pytesseract.image_to_data(
+                image, lang="eng+pol", config="--psm 6",
+                output_type=pytesseract.Output.DICT,
+            )
+            scores = [float(value) for value in data.get("conf", []) if float(value) >= 0]
+            confidence = (sum(scores) / len(scores) / 100.0) if scores else 0.0
+            listing = parse_tooltip(text)
+            listing.name_color = card.title_color
+            return listing, confidence
+        except Exception as error:
+            self.log("Nie udało się odczytać tooltipa przed zakupem: " + str(error))
+            return None, 0.0
+
     def _attempt_auto_purchase(self, card, candidate_rules, slot_index):
         """Execute at most one explicitly enabled purchase through visible UI only."""
         if not self.auto_buy.isChecked() or not candidate_rules:
@@ -1172,19 +1190,10 @@ class App(QMainWindow):
         self.progress.setText("AUTO-BUY: weryfikuję tooltip i sprzedawcę…")
         pyautogui.moveTo(x, y, duration=.12)
         time.sleep(max(.6, float(self.delay.value())))
-        tooltip_image = capture_tooltip_near(x, y)
-        tooltip_text = ocr_image(tooltip_image)
-        try:
-            data = pytesseract.image_to_data(
-                tooltip_image, lang="eng+pol", config="--psm 6",
-                output_type=pytesseract.Output.DICT,
-            )
-            scores = [float(value) for value in data.get("conf", []) if float(value) >= 0]
-            confidence = (sum(scores) / len(scores) / 100.0) if scores else 0.0
-        except Exception:
-            confidence = 0.0
-        listing = parse_tooltip(tooltip_text)
-        listing.name_color = card.title_color
+        listing, confidence = self._read_purchase_tooltip(x, y, card)
+        if listing is None:
+            self.log(f"AUTO-BUY zablokowany dla {card.item}: tooltip nie został odczytany.")
+            return False
         if confidence < .85 or not listing.tooltip_verified or not listing.seller.strip():
             self.log(f"AUTO-BUY zablokowany dla {card.item}: tooltip/OCR ({confidence:.0%}) lub sprzedawca nie został potwierdzony.")
             return False
@@ -1196,8 +1205,42 @@ class App(QMainWindow):
             self.log(f"AUTO-BUY zablokowany dla {card.item}: tooltip nie spełnia pełnych filtrów.")
             return False
 
-        # The card click is permitted only after the tooltip has been verified.
-        self.log(f"AUTO-BUY: zweryfikowano {listing.item} • {listing.price:g} • sprzedawca {listing.seller}. Otwieram potwierdzenie.")
+        # Independent second tooltip read catches transient hover changes or
+        # a listing that moved while OCR was running.
+        time.sleep(0.18)
+        fresh_listing, fresh_confidence = self._read_purchase_tooltip(x, y, card)
+        if (
+            fresh_listing is None or fresh_confidence < .85
+            or not fresh_listing.tooltip_verified or not fresh_listing.seller.strip()
+            or not tooltip_matches_card(card.item, card.price, fresh_listing.item, fresh_listing.price)
+            or fresh_listing.item.casefold() != listing.item.casefold()
+            or fresh_listing.seller.strip().casefold() != listing.seller.strip().casefold()
+            or fresh_listing.price is None or listing.price is None
+            or abs(fresh_listing.price - listing.price) > max(1.0, listing.price * .01)
+        ):
+            self.log(f"AUTO-BUY zablokowany dla {card.item}: drugi odczyt tooltipa nie potwierdził identycznej oferty i sprzedawcy.")
+            return False
+        listing = fresh_listing
+        matching_rule = next((rule for rule in candidate_rules if matches_rule(listing, rule)), None)
+        if matching_rule is None:
+            self.log(f"AUTO-BUY zablokowany dla {card.item}: drugi tooltip nie spełnia pełnych filtrów.")
+            return False
+
+        # Revalidate that the same desktop origin still shows the market just
+        # before opening the listing. Never click a stale grid coordinate.
+        current_image, current_origin = self._capture_game_desktop()
+        if current_origin != self.card_origin or not analyse_market_screen(current_image).market_detected:
+            self.log("AUTO-BUY zablokowany: ekran rynku lub pozycja pulpitu zmieniły się przed kliknięciem oferty.")
+            self.stop_scan()
+            QMessageBox.warning(self, "Zakup zablokowany",
+                "Ekran rynku zmienił się przed kliknięciem oferty. Nie kliknięto przedmiotu ani przycisku zakupu.")
+            return True
+
+        # The card click is permitted only after two matching tooltip reads
+        # and a fresh full-screen market check.
+        self.log(f"AUTO-BUY: dwukrotnie zweryfikowano {listing.item} • {listing.price:g} • sprzedawca {listing.seller}. Otwieram potwierdzenie.")
+        self.overlay.hide()
+        QApplication.processEvents()
         pyautogui.click(x, y)
         time.sleep(max(.35, float(self.transition_delay.value())))
         first_image, first_offset = self._capture_game_desktop()
