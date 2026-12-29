@@ -51,6 +51,8 @@ GitHub Actions builds the Windows executable and bundles Tesseract OCR plus the 
 
 The test suite includes `tests/test_market_config.py` for versioned settings backups, invalid ranges and privacy exclusions, plus `tests/test_market_history.py` for history search and CSV export, including Unicode and legacy records with missing enchantment metadata.
 
+For a local Windows build, install Tesseract with both ENG and POL language packs, then run `build_exe.bat`. The script checks OCR languages, compiles all modules, runs the complete test suite and only then builds the portable folder with bundled Tesseract and `START-HERE.txt`. Share the entire `dist/KosaAutoMarket` folder, not only the EXE.
+
 Run unit tests:
 ```bash
 python -m unittest discover -s tests -v
