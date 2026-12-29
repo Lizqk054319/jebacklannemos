@@ -16,6 +16,8 @@ from market_start import grid_bounds_in_capture
 from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
 from market_enchants import CONFIRMED_ENCHANTS
+from market_history import history_query_matches, write_history_csv
+from market_config import create_settings_backup, validate_settings_backup
 
 DATA=Path(os.environ.get("APPDATA",Path.home()/"AppData"/"Roaming"))/"KosaAutoMarket"
 DATA.mkdir(parents=True,exist_ok=True)
@@ -47,9 +49,20 @@ class Picker(QWidget):
 
 class Overlay(QWidget):
     def __init__(self,app):
-        super().__init__(); self.app=app; self.setWindowFlags(Qt.WindowStaysOnTopHint|Qt.Tool|Qt.FramelessWindowHint); self.setFixedWidth(255)
+        super().__init__(); self.app=app; self.drag_offset=None
+        self.setWindowFlags(Qt.WindowStaysOnTopHint|Qt.Tool|Qt.FramelessWindowHint); self.setFixedWidth(255)
         self.setStyleSheet(f"QWidget{{background:#171020;color:{TEXT};border:1px solid {PURPLE};border-radius:10px;font-family:Segoe UI}} QLabel{{padding:4px;border:0}} QPushButton{{background:#4b1f31;color:white;padding:7px;border:1px solid {RED};border-radius:6px}}")
-        v=QVBoxLayout(self); self.info=QLabel(); self.info.setWordWrap(True); v.addWidget(self.info); b=QPushButton("STOP"); b.clicked.connect(app.stop_all); v.addWidget(b); self.refresh()
+        v=QVBoxLayout(self); self.info=QLabel(); self.info.setWordWrap(True); self.info.setAttribute(Qt.WA_TransparentForMouseEvents,True); self.info.setToolTip("Przeciągnij panel, aby zmienić jego położenie."); v.addWidget(self.info); b=QPushButton("STOP"); b.clicked.connect(app.stop_all); v.addWidget(b)
+        saved=app.cfg.get("overlay_position")
+        position=saved if isinstance(saved,(list,tuple)) and len(saved)==2 else (max(10,pyautogui.size().width-275),70)
+        self.move(int(position[0]),int(position[1])); self.refresh()
+    def mousePressEvent(self,event):
+        if event.button()==Qt.LeftButton:self.drag_offset=event.globalPosition().toPoint()-self.frameGeometry().topLeft()
+    def mouseMoveEvent(self,event):
+        if self.drag_offset is not None and event.buttons() & Qt.LeftButton:self.move(event.globalPosition().toPoint()-self.drag_offset)
+    def mouseReleaseEvent(self,event):
+        if self.drag_offset is not None:
+            self.drag_offset=None; self.app.cfg["overlay_position"]=[self.x(),self.y()]; self.app.save_all()
     def refresh(self):
         self.info.setText(f"KOSA • LIVE\nRoblox: {self.app.nick.text() or '—'}\nSaldo: {self.app.balance.text() or '—'}\nKupione: {len(self.app.buys)}\nBilans: {self.app.pnl.text() or '—'}\nTryb: {'ODŚWIEŻANIE' if self.app.refresh_running else 'SKANOWANIE' if self.app.running else 'STOP'}")
 
@@ -180,22 +193,31 @@ class App(QMainWindow):
         row=QHBoxLayout(); self.minrep_enabled=QCheckBox("Min"); self.minrep=QSpinBox(); self.minrep.setRange(0,999); self.minrep.setPrefix("Naprawy min: "); self.maxrep_enabled=QCheckBox("Max"); self.maxrep=QSpinBox(); self.maxrep.setRange(0,999); self.maxrep.setPrefix("Naprawy max: ")
         self.add_rule_btn=QPushButton("＋  DODAJ DO REGISTRY"); self.add_rule_btn.setObjectName("go"); self.add_rule_btn.clicked.connect(self.add_rule)
         row.addWidget(self.minrep_enabled); row.addWidget(self.minrep); row.addWidget(self.maxrep_enabled); row.addWidget(self.maxrep); row.addWidget(self.add_rule_btn); l.addLayout(row); v.addWidget(f)
-        self.rules_table=QTableWidget(0,7); self.rules_table.setHorizontalHeaderLabels(["ITEM / TARGET","MAX PRICE","ENCHANTS","REPAIRS","NAME RULE","COLOR","STATUS"]); self.style_table(self.rules_table); self.rules_table.setSelectionMode(QAbstractItemView.SingleSelection); v.addWidget(self.rules_table,1)
-        row=QHBoxLayout(); edit=QPushButton("EDYTUJ"); edit.clicked.connect(self.edit_rule); duplicate=QPushButton("DUPLIKUJ"); duplicate.clicked.connect(self.duplicate_rule); rm=QPushButton("USUŃ"); rm.clicked.connect(self.remove_rule); tg=QPushButton("WŁĄCZ / WYŁĄCZ"); tg.clicked.connect(self.toggle_rule)
-        row.addWidget(edit); row.addWidget(duplicate); row.addWidget(rm); row.addWidget(tg); row.addStretch(); v.addLayout(row); self.tabs.addTab(p,"ITEM REGISTRY")
+        searchrow=QHBoxLayout(); self.rule_search=QLineEdit(); self.rule_search.setPlaceholderText("Filtruj registry po nazwie, enchantach lub kolorze…"); self.rule_search.textChanged.connect(self.filter_rules); searchrow.addWidget(self.rule_search); v.addLayout(searchrow)
+        self.rules_table=QTableWidget(0,7); self.rules_table.setHorizontalHeaderLabels(["ITEM / TARGET","MAX PRICE","ENCHANTS","REPAIRS","NAME RULE","COLOR","STATUS"]); self.style_table(self.rules_table); self.rules_table.setSelectionMode(QAbstractItemView.SingleSelection); self.rules_table.cellDoubleClicked.connect(lambda row,col:self.edit_rule()); v.addWidget(self.rules_table,1)
+        row=QHBoxLayout(); edit=QPushButton("EDYTUJ"); edit.clicked.connect(self.edit_rule); duplicate=QPushButton("DUPLIKUJ"); duplicate.clicked.connect(self.duplicate_rule); rm=QPushButton("USUŃ"); rm.clicked.connect(self.remove_rule); tg=QPushButton("WŁĄCZ / WYŁĄCZ"); tg.clicked.connect(self.toggle_rule); cancel=QPushButton("WYCZYŚĆ FORMULARZ"); cancel.clicked.connect(self.cancel_rule_edit)
+        row.addWidget(edit); row.addWidget(duplicate); row.addWidget(rm); row.addWidget(tg); row.addWidget(cancel); row.addStretch(); v.addLayout(row); self.tabs.addTab(p,"ITEM REGISTRY")
     def make_account(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DANE DO OVERLAYA"))
         note=QLabel("Nick i saldo wpisujesz ręcznie. Program nie loguje się na konto Roblox. Zakupy dopisujesz po potwierdzeniu w grze."); note.setWordWrap(True); note.setStyleSheet(f"color:{MUTED}"); l.addWidget(note)
         form=QFormLayout(); self.nick=QLineEdit(); self.nick.setPlaceholderText("Nick Roblox"); self.balance=QLineEdit(); self.balance.setPlaceholderText("Np. 125.4k"); self.pnl=QLineEdit(); self.pnl.setPlaceholderText("Np. +12 500"); form.addRow("Nick",self.nick); form.addRow("Saldo",self.balance); form.addRow("Bilans",self.pnl); l.addLayout(form)
         row=QHBoxLayout(); sv=QPushButton("ZAPISZ"); sv.clicked.connect(self.save_all); ov=QPushButton("POKAŻ / UKRYJ OVERLAY"); ov.clicked.connect(self.toggle_overlay); row.addWidget(sv); row.addWidget(ov); l.addLayout(row); v.addWidget(f)
-        f2,l2=self.card(); l2.addWidget(QLabel("DODAJ KUPIONY PRZEDMIOT")); row=QHBoxLayout(); self.buyname=QLineEdit(); self.buyname.setPlaceholderText("Nazwa przedmiotu"); self.buyprice=QDoubleSpinBox(); self.buyprice.setRange(0,999999999); self.buyprice.setPrefix("$ "); add=QPushButton("DODAJ"); add.clicked.connect(self.add_buy); row.addWidget(self.buyname,3); row.addWidget(self.buyprice,1); row.addWidget(add); l2.addLayout(row)
-        self.buytable=QTableWidget(0,3); self.buytable.setHorizontalHeaderLabels(["PRZEDMIOT","CENA","DATA"]); self.style_table(self.buytable); l2.addWidget(self.buytable); v.addWidget(f2,1); self.tabs.addTab(p,"Konto / overlay")
+        f2,l2=self.card(); l2.addWidget(QLabel("RĘCZNY REJESTR ZAKUPÓW")); note2=QLabel("To lokalny rejestr wpisów — nie oznacza automatycznie potwierdzonej transakcji w Robloxie."); note2.setWordWrap(True); note2.setStyleSheet(f"color:{MUTED}"); l2.addWidget(note2)
+        row=QHBoxLayout(); self.buyname=QLineEdit(); self.buyname.setPlaceholderText("Nazwa przedmiotu"); self.buyprice=QDoubleSpinBox(); self.buyprice.setRange(0,999999999); self.buyprice.setPrefix("$ "); add=QPushButton("DODAJ WPIS"); add.clicked.connect(self.add_buy); row.addWidget(self.buyname,3); row.addWidget(self.buyprice,1); row.addWidget(add); l2.addLayout(row)
+        self.buytable=QTableWidget(0,3); self.buytable.setHorizontalHeaderLabels(["PRZEDMIOT","CENA","DATA"]); self.style_table(self.buytable); l2.addWidget(self.buytable)
+        row=QHBoxLayout(); remove=QPushButton("USUŃ ZAZNACZONY"); remove.clicked.connect(self.remove_buy); clear=QPushButton("WYCZYŚĆ REJESTR"); clear.clicked.connect(self.clear_buys); row.addWidget(remove); row.addWidget(clear); row.addStretch(); l2.addLayout(row)
+        v.addWidget(f2,1); self.tabs.addTab(p,"Konto / overlay")
     def make_history(self):
-        p=QWidget(); v=QVBoxLayout(p)
+        p=QWidget(); v=QVBoxLayout(p); v.setContentsMargins(18,16,18,16); v.setSpacing(10)
+        head=QHBoxLayout(); title=QLabel("MARKET INTELLIGENCE / HISTORIA I CENY"); title.setObjectName("eyebrow"); head.addWidget(title); head.addStretch()
+        self.history_count=QLabel("0 zapisanych obserwacji"); self.history_count.setStyleSheet(f"color:{MUTED};font-weight:700"); head.addWidget(self.history_count); v.addLayout(head)
+        tools=QHBoxLayout(); self.history_search=QLineEdit(); self.history_search.setPlaceholderText("Szukaj po nazwie, sprzedawcy, enchantach lub kolorze…"); self.history_search.textChanged.connect(self.filter_history)
+        export=QPushButton("EKSPORT CSV"); export.clicked.connect(self.export_history_csv); clear=QPushButton("WYCZYŚĆ HISTORIĘ"); clear.clicked.connect(self.clear_history)
+        tools.addWidget(self.history_search,4); tools.addWidget(export); tools.addWidget(clear); v.addLayout(tools)
         v.addWidget(QLabel("HISTORIA WYKRYTYCH OFERT"))
         self.histtable=QTableWidget(0,8); self.histtable.setHorizontalHeaderLabels(["CZAS","PRZEDMIOT","CENA","SPRZEDAWCA","ENCHANTY","NAPRAWY","KOLOR","WYGASA"]); self.style_table(self.histtable); v.addWidget(self.histtable,3)
         v.addWidget(QLabel("ANALIZA CEN • MEDIANA I ROZRZUT"))
-        self.pricetable=QTableWidget(0,8); self.pricetable.setHorizontalHeaderLabels(["PRZEDMIOT","ENCHANTY","NAPRAWY","KOLOR","PRÓBKI","MEDIANA","MIN–MAX","NAJNOWSZA PRÓBKA"]); self.style_table(self.pricetable); v.addWidget(self.pricetable,2)
+        self.pricetable=QTableWidget(0,9); self.pricetable.setHorizontalHeaderLabels(["PRZEDMIOT","ENCHANTY","NAPRAWY","KOLOR","PRÓBKI","MEDIANA","MIN–MAX","NAJNOWSZA","NAJSTARSZA"]); self.style_table(self.pricetable); v.addWidget(self.pricetable,2)
         self.tabs.addTab(p,"Historia / ceny")
     def make_settings(self):
         p=QWidget(); v=QVBoxLayout(p); v.setContentsMargins(22,18,22,18); v.setSpacing(14)
@@ -220,7 +242,14 @@ class App(QMainWindow):
         confirm_note=QLabel("Confirm Delay pozostaje zablokowany do czasu wdrożenia i walidacji bezpiecznego zakupu."); confirm_note.setWordWrap(True); confirm_note.setStyleSheet(f"color:{MUTED}"); tl.addWidget(confirm_note); v.addWidget(timing)
         f,l=self.card(); l.addWidget(QLabel("OCR ENGINE")); self.tesspath=QLineEdit(); self.tesspath.setPlaceholderText("Zostaw puste, jeśli OCR jest dołączony"); l.addWidget(self.tesspath)
         row=QHBoxLayout(); ch=QPushButton("WSKAŻ TESSERACT.EXE"); ch.clicked.connect(self.choose_tess); test=QPushButton("TEST OCR"); test.clicked.connect(self.check_ocr); row.addWidget(ch); row.addWidget(test); l.addLayout(row); self.ocrlabel=QLabel(); l.addWidget(self.ocrlabel); v.addWidget(f)
-        self.sound=QCheckBox("Sygnał przy znalezieniu okazji"); self.sound.setChecked(True); v.addWidget(self.sound); sv=QPushButton("ZAPISZ USTAWIENIA"); sv.clicked.connect(self.save_all); v.addWidget(sv,alignment=Qt.AlignLeft); v.addStretch(); self.tabs.addTab(p,"SETTINGS")
+        self.sound=QCheckBox("Sygnał przy znalezieniu okazji"); self.sound.setChecked(True); v.addWidget(self.sound)
+        profile,pl=self.card(); pl.addWidget(QLabel("BACKUP / RESTORE USTAWIEŃ"))
+        backup_note=QLabel("Kopia zawiera filtry i ustawienia skanera. Nie eksportuje nicku, salda, zgody na przechwytywanie ekranu, ścieżki OCR ani współrzędnych monitora."); backup_note.setWordWrap(True); backup_note.setStyleSheet(f"color:{MUTED}"); pl.addWidget(backup_note)
+        row=QHBoxLayout(); export_cfg=QPushButton("EKSPORTUJ BACKUP JSON"); export_cfg.clicked.connect(self.export_settings_backup); import_cfg=QPushButton("IMPORTUJ BACKUP JSON"); import_cfg.clicked.connect(self.import_settings_backup); row.addWidget(export_cfg); row.addWidget(import_cfg); pl.addLayout(row); v.addWidget(profile)
+        privacy,pr=self.card(); pr.addWidget(QLabel("PRYWATNOŚĆ I KALIBRACJA"))
+        privacy_note=QLabel("Zgoda na analizę pulpitu jest zapamiętywana lokalnie. Możesz ją cofnąć; przy następnym przechwyceniu aplikacja zapyta ponownie. Kalibrację siatki można usunąć, aby wykryć ją od nowa."); privacy_note.setWordWrap(True); privacy_note.setStyleSheet(f"color:{MUTED}"); pr.addWidget(privacy_note)
+        row=QHBoxLayout(); revoke=QPushButton("COFNIJ ZGODĘ NA EKRAN"); revoke.clicked.connect(self.revoke_screen_consent); reset_grid=QPushButton("RESETUJ SIATKĘ RYNKU"); reset_grid.clicked.connect(self.reset_market_grid); row.addWidget(revoke); row.addWidget(reset_grid); pr.addLayout(row); v.addWidget(privacy)
+        sv=QPushButton("ZAPISZ USTAWIENIA"); sv.clicked.connect(self.save_all); v.addWidget(sv,alignment=Qt.AlignLeft); v.addStretch(); self.tabs.addTab(p,"SETTINGS")
     def style_table(self,t):
         t.setAlternatingRowColors(True); t.setSelectionBehavior(QTableWidget.SelectRows); t.setEditTriggers(QTableWidget.NoEditTriggers); t.verticalHeader().hide(); t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     def restore(self):
@@ -254,6 +283,45 @@ class App(QMainWindow):
     def choose_tess(self):
         p,_=QFileDialog.getOpenFileName(self,"Wybierz tesseract.exe","","Program (*.exe)")
         if p:self.tesspath.setText(p); self.check_ocr()
+    def export_settings_backup(self):
+        self.save_all()
+        path,_=QFileDialog.getSaveFileName(self,"Eksport ustawień","KosaAutoMarket-settings.json","JSON (*.json)")
+        if not path:return
+        if not path.lower().endswith(".json"):path += ".json"
+        try:
+            payload=create_settings_backup(self.cfg,self.rules)
+            Path(path).write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8")
+            self.log("Wyeksportowano backup ustawień i filtrów.")
+            QMessageBox.information(self,"Backup zapisany","Ustawienia skanera i Item Registry zostały wyeksportowane.")
+        except Exception as error:QMessageBox.warning(self,"Eksport ustawień",str(error))
+    def import_settings_backup(self):
+        path,_=QFileDialog.getOpenFileName(self,"Import ustawień","","JSON (*.json)")
+        if not path:return
+        try:
+            payload=json.loads(Path(path).read_text(encoding="utf-8"))
+            imported=validate_settings_backup(payload)
+        except Exception as error:
+            QMessageBox.warning(self,"Nieprawidłowy backup",str(error)); return
+        answer=QMessageBox.question(self,"Zastąpić ustawienia?","Import zastąpi obecne filtry i ustawienia skanera. Nick, saldo, zgoda na ekran i kalibracja monitora pozostaną bez zmian. Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        self.rules=imported.pop("rules")
+        self.cfg.update(imported)
+        self.restore(); self.save_all(); self.refresh_tables(); self.overlay.refresh()
+        self.log(f"Zaimportowano backup ustawień: {len(self.rules)} reguł.")
+        QMessageBox.information(self,"Import zakończony",f"Zaimportowano {len(self.rules)} reguł i ustawienia skanera.")
+    def revoke_screen_consent(self):
+        if not self.cfg.get("screen_capture_consent",False):
+            QMessageBox.information(self,"Zgoda na ekran","Zgoda nie jest obecnie zapisana."); return
+        answer=QMessageBox.question(self,"Cofnąć zgodę?","Aplikacja poprosi o zgodę ponownie przed następnym przechwyceniem pulpitu.",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        self.cfg["screen_capture_consent"]=False; self.save_all(); self.log("Użytkownik cofnął zapisaną zgodę na przechwytywanie ekranu.")
+    def reset_market_grid(self):
+        if not self.grid:
+            QMessageBox.information(self,"Kalibracja rynku","Nie ma zapisanej siatki do usunięcia."); return
+        answer=QMessageBox.question(self,"Usunąć kalibrację?","Usunąć zapisane współrzędne siatki rynku? Przy następnym skanowaniu trzeba będzie wykryć ją ponownie lub zaznaczyć ręcznie.",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        self.grid=None; self.cfg.pop("market_grid",None); self.cfg.pop("market_grid_detection",None); self.save_all(); self.grid_status()
+        self.log("Usunięto zapisaną kalibrację siatki rynku.")
     def grid_status(self):
         self.grid_label.setText("SIATKA USTAWIONA" if self.grid else "BRAK SIATKI — auto-detekcja przy START")
         self.grid_label.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:bold")
@@ -432,7 +500,7 @@ class App(QMainWindow):
             else:
                 self.log("Weryfikacja ekwipunku niepotwierdzona: " + result.reason)
                 QMessageBox.warning(self, "Nie potwierdzono itemu",
-                    result.reason + "\\n\\nNie traktuję tego jako potwierdzenia zakupu.")
+                    result.reason + "\n\nNie traktuję tego jako potwierdzenia zakupu.")
         except Exception as e:
             QMessageBox.warning(self, "Weryfikacja ekwipunku", str(e))
 
@@ -532,7 +600,7 @@ class App(QMainWindow):
             self.refresh_signature_before=baseline
             self.refresh_running=True; self.refresh_start_btn.setEnabled(False); self.refresh_stop_btn.setEnabled(True)
             self.refresh_status.setText("● ODŚWIEŻANIE AKTYWNE"); self.refresh_status.setStyleSheet(f"color:{GREEN};font-weight:bold")
-            self.log("Uruchomiono odświeżanie stron."); self.overlay.refresh(); self.overlay.show(); self.overlay.move(max(10,pyautogui.size().width-275),70); self.hide(); self.refresh_page_step()
+            self.log("Uruchomiono odświeżanie stron."); self.overlay.refresh(); self.overlay.show(); self.hide(); self.refresh_page_step()
         except Exception as e: QMessageBox.warning(self,"Odświeżanie",str(e))
     def refresh_page_step(self):
         if not self.refresh_running: return
@@ -631,7 +699,7 @@ class App(QMainWindow):
         # a previous run would silently suppress every previously scanned slot.
         self.seen.clear()
         self.running=True; self.index=0; self.scanned=0; self.scan_cycles=1; self.card_results=None; self.start.setEnabled(False); self.stop.setEnabled(True); self.status.setText("● SKANOWANIE"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold")
-        self.overlay.refresh(); self.overlay.show(); self.overlay.move(max(10,pyautogui.size().width-275),70); self.hide()
+        self.overlay.refresh(); self.overlay.show(); self.hide()
         self.move_to_slot(0)
         self.timer.start(max(500,int(self.delay.value()*1000)))
     def stop_scan(self):
@@ -811,10 +879,12 @@ class App(QMainWindow):
     def _rule_from_form(self,enabled=True):
         return {"item":self.item.text().strip(),"limit":self.limit.value(),"enchants":[x.strip() for x in self.enchants.text().split(",") if x.strip()],"enchant_mode":self.enchant_mode.currentData(),"min_repairs":self.minrep.value() if self.minrep_enabled.isChecked() else None,"max_repairs":self.maxrep.value() if self.maxrep_enabled.isChecked() else None,"exact_name":self.exact_name.isChecked(),"ignore_named":self.ignore_named.isChecked(),"name_color":self.name_color.currentData() or None,"enabled":enabled}
     def _clear_rule_form(self):
-        self.item.clear(); self.enchants.clear(); self.exact_name.setChecked(False); self.ignore_named.setChecked(True)
-        self.minrep_enabled.setChecked(False); self.maxrep_enabled.setChecked(False); self.enchant_mode.setCurrentIndex(0); self.name_color.setCurrentIndex(0)
+        self.item.clear(); self.enchants.clear(); self.limit.setValue(5000); self.exact_name.setChecked(False); self.ignore_named.setChecked(True)
+        self.minrep_enabled.setChecked(False); self.maxrep_enabled.setChecked(False); self.minrep.setValue(0); self.maxrep.setValue(0); self.enchant_mode.setCurrentIndex(0); self.name_color.setCurrentIndex(0)
         self.add_rule_btn.setText("＋  DODAJ DO REGISTRY"); self.add_rule_btn.setObjectName("go"); self.add_rule_btn.style().unpolish(self.add_rule_btn); self.add_rule_btn.style().polish(self.add_rule_btn)
         self.editing_rule_index=None
+    def cancel_rule_edit(self):
+        self._clear_rule_form(); self.rules_table.clearSelection()
     def add_rule(self):
         name=self.item.text().strip()
         if not name:QMessageBox.warning(self,"Item Registry","Wpisz nazwę przedmiotu."); return
@@ -838,8 +908,8 @@ class App(QMainWindow):
     def duplicate_rule(self):
         index=self.rules_table.currentRow()
         if index<0 or index>=len(self.rules):QMessageBox.information(self,"Item Registry","Najpierw wybierz filtr z listy."); return
-        duplicate=dict(self.rules[index]); duplicate["enchants"]=list(self.rules[index].get("enchants",[])); duplicate["item"]=duplicate.get("item","")+" (kopia)"
-        self.rules.append(duplicate); self.save_all(); self.refresh_tables(); self.rules_table.selectRow(len(self.rules)-1)
+        duplicate=dict(self.rules[index]); duplicate["enchants"]=list(self.rules[index].get("enchants",[]))
+        self.rules.append(duplicate); self.save_all(); self.refresh_tables(); self.rules_table.selectRow(len(self.rules)-1); self.log(f"Zduplikowano regułę: {duplicate.get('item','')}.")
     def remove_rule(self):
         r=self.rules_table.currentRow()
         if r>=0:
@@ -851,12 +921,59 @@ class App(QMainWindow):
         r=self.rules_table.currentRow()
         if r>=0:self.rules[r]["enabled"]=not self.rules[r].get("enabled",True); self.save_all(); self.refresh_tables()
     def add_buy(self):
-        if not self.buyname.text().strip():return
-        self.buys.append({"item":self.buyname.text().strip(),"price":self.buyprice.value(),"time":time.strftime("%Y-%m-%d %H:%M")}); write(BUYS,self.buys); self.buyname.clear(); self.refresh_tables(); self.overlay.refresh()
+        name=self.buyname.text().strip()
+        if not name:
+            QMessageBox.warning(self,"Rejestr zakupów","Wpisz nazwę przedmiotu."); return
+        self.buys.append({"item":name,"price":self.buyprice.value(),"time":time.strftime("%Y-%m-%d %H:%M")})
+        write(BUYS,self.buys); self.buyname.clear(); self.refresh_tables(); self.overlay.refresh(); self.log(f"Dodano ręczny wpis zakupu: {name}.")
+    def remove_buy(self):
+        row=self.buytable.currentRow()
+        if row<0:return
+        visible=list(reversed(self.buys[-200:]))
+        if row>=len(visible):return
+        target=visible[row]
+        try:self.buys.remove(target)
+        except ValueError:return
+        write(BUYS,self.buys); self.refresh_tables(); self.overlay.refresh()
+    def clear_buys(self):
+        if not self.buys:return
+        answer=QMessageBox.question(self,"Wyczyścić rejestr?","Usunąć wszystkie ręczne wpisy zakupów?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        self.buys=[]; write(BUYS,self.buys); self.refresh_tables(); self.overlay.refresh()
+    def filter_history(self,text=None):
+        query=(self.history_search.text() if text is None else text).strip().casefold()
+        for table in (self.histtable,self.pricetable):
+            for row in range(table.rowCount()):
+                values=[table.item(row,col).text() for col in range(table.columnCount()) if table.item(row,col)]
+                table.setRowHidden(row,not history_query_matches(query,values))
+        if hasattr(self,"history_count"):
+            visible=sum(1 for row in range(self.histtable.rowCount()) if not self.histtable.isRowHidden(row))
+            self.history_count.setText(f"{visible}/{len(self.history)} widocznych obserwacji")
+    def filter_rules(self,text=None):
+        query=(self.rule_search.text() if text is None else text).strip().casefold()
+        for row in range(self.rules_table.rowCount()):
+            values=[self.rules_table.item(row,col).text() for col in range(self.rules_table.columnCount()) if self.rules_table.item(row,col)]
+            self.rules_table.setRowHidden(row,bool(query) and query not in " ".join(values).casefold())
+    def export_history_csv(self):
+        if not self.history:
+            QMessageBox.information(self,"Eksport historii","Historia jest pusta."); return
+        path,_=QFileDialog.getSaveFileName(self,"Eksport historii ofert","KosaAutoMarket-history.csv","CSV (*.csv)")
+        if not path:return
+        if not path.lower().endswith(".csv"):path += ".csv"
+        try:
+            exported=write_history_csv(path,self.history)
+            self.log(f"Wyeksportowano {exported} obserwacji do CSV.")
+            QMessageBox.information(self,"Eksport zakończony",f"Zapisano {exported} rekordów.")
+        except Exception as error:QMessageBox.warning(self,"Eksport nieudany",str(error))
+    def clear_history(self):
+        if not self.history:return
+        answer=QMessageBox.question(self,"Wyczyścić historię?","Usunąć wszystkie zapisane obserwacje ofert i dane do analizy cen? Tej operacji nie można cofnąć.",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        self.history=[]; write(HIST,self.history); self.refresh_tables(); self.log("Wyczyszczono historię ofert.")
     def toggle_overlay(self):
         self.save_all()
         if self.overlay.isVisible():self.overlay.hide()
-        else:self.overlay.refresh(); self.overlay.show(); self.overlay.move(20,80)
+        else:self.overlay.refresh(); self.overlay.show()
     def refresh_tables(self):
         if hasattr(self,"kpi_offers"):
             self.kpi_offers.setText(str(len(self.history)))
@@ -865,8 +982,9 @@ class App(QMainWindow):
             self.kpi_prices.setText(str(len(price_summary([Listing(item=x.get("item",""),price=x.get("price"),enchants=x.get("enchants",[]),repairs=x.get("repairs"),name_color=x.get("name_color","unknown")) for x in self.history]))))
         self.rules_table.setRowCount(0)
         for r in self.rules:
-            i=self.rules_table.rowCount(); self.rules_table.insertRow(i); vals=[r.get("item",""),r.get("limit",""),", ".join(r.get("enchants",[])) + " [" + {"any":"DOWOLNE","none":"BRAK","required":"WYMAGANE"}.get(r.get("enchant_mode","required" if r.get("enchants") else "any"),"DOWOLNE") + "]",f"{r.get('min_repairs') if r.get('min_repairs') is not None else '—'}–{r.get('max_repairs') if r.get('max_repairs') is not None else '—'}","DOKŁADNA" if r.get("exact_name") else ("IGNORUJ" if r.get("ignore_named",True) else "DOWOLNA"),r.get("name_color") or "—","TAK" if r.get("enabled",True) else "NIE"]
+            i=self.rules_table.rowCount(); self.rules_table.insertRow(i); vals=[r.get("item",""),r.get("limit",""),", ".join(r.get("enchants",[])) + " [" + {"any":"DOWOLNE","none":"BRAK","required":"WYMAGANE"}.get(r.get("enchant_mode","required" if r.get("enchants") else "any"),"DOWOLNE") + "]",f"{r.get('min_repairs') if r.get('min_repairs') is not None else '—'}–{r.get('max_repairs') if r.get('max_repairs') is not None else '—'}","DOKŁADNA" if r.get("exact_name") else ("IGNORUJ" if r.get("ignore_named",True) else "DOWOLNA"),r.get("name_color") or "—","AKTYWNY" if r.get("enabled",True) else "PAUZA"]
             for c,x in enumerate(vals):self.rules_table.setItem(i,c,QTableWidgetItem(str(x)))
+        if hasattr(self,"rule_search"):self.filter_rules()
         self.histtable.setRowCount(0)
         for r in reversed(self.history[-500:]):
             i=self.histtable.rowCount(); self.histtable.insertRow(i); vals=[r.get("time",""),r.get("item",""),r.get("price",""),r.get("seller",""),", ".join(r.get("enchants",[])),r.get("repairs","—"),r.get("name_color","unknown"),r.get("expires","")]
@@ -876,8 +994,10 @@ class App(QMainWindow):
         for key,summary in sorted(price_summary(price_items).items(),key=lambda item:item[0][0]):
             i=self.pricetable.rowCount(); self.pricetable.insertRow(i)
             item_name,enchants,repairs,color=key
-            vals=[item_name,", ".join(enchants),repairs if repairs is not None else "—",color,summary["count"],f'{summary["median"]:g}',f'{summary["minimum"]:g}–{summary["maximum"]:g}',summary["newest_sample"] or "—"]
+            vals=[item_name,", ".join(enchants),repairs if repairs is not None else "—",color,summary["count"],f'{summary["median"]:g}',f'{summary["minimum"]:g}–{summary["maximum"]:g}',summary["newest_sample"] or "—",summary["oldest_sample"] or "—"]
             for col,value in enumerate(vals):self.pricetable.setItem(i,col,QTableWidgetItem(str(value)))
+        if hasattr(self,"history_count"):self.history_count.setText(f"{len(self.history)} zapisanych obserwacji • {self.histtable.rowCount()} widocznych")
+        if hasattr(self,"history_search"):self.filter_history()
         self.buytable.setRowCount(0)
         for r in reversed(self.buys[-200:]):
             i=self.buytable.rowCount(); self.buytable.insertRow(i)

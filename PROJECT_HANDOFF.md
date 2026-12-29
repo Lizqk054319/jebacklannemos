@@ -323,3 +323,13 @@ Praca może być wykonywana tylko w aktywnej turze z dostępnymi narzędziami. N
 
 ## Najnowszy zapis rozmowy
 Pełny handoff sesji 29.12.2026 (scalenie PR #6, redesign GUI, żądanie użytkownika, ograniczenia i następne zadania): `SESSION_HANDOFF_2026-12-29.md`.
+
+## Najnowszy stan — UX 29.12.2026
+Branch `feature/market-workflow-ux-hardening` zawiera kolejne zmiany GUI: wyszukiwanie reguł i edycja po dwukliku, anulowanie formularza, poprawione duplikowanie reguł, wyszukiwarkę historii, eksport CSV, czyszczenie historii z potwierdzeniem, pełniejszą analizę wieku próbek, zarządzanie ręcznym rejestrem zakupów oraz przeciągany overlay z zapamiętywaniem pozycji. Szczegóły i ograniczenia są w `SESSION_HANDOFF_2026-12-29.md`. Czeka na CI; nie scalać przed sukcesem Python Checks i Windows Build. Nadal nie ma realnej walidacji na screenshotach Roblox ani automatycznego zakupu.
+
+PR #8 dodatkowo dodaje `market_history.py` oraz testy CSV/search; oba workflow mają uwzględniać nowy moduł, a quick-start builda wskazuje START SCAN na Overview. Szczegóły w `SESSION_HANDOFF_2026-12-29.md`.
+
+Settings w branch `feature/market-workflow-ux-hardening` mają też wersjonowany backup JSON z walidacją, świadome wykluczenie danych konta/zgody/ścieżki OCR/koordynatów monitora oraz przyciski cofnięcia zgody i resetu kalibracji. Testy: `tests/test_market_config.py`. Szczegóły w `SESSION_HANDOFF_2026-12-29.md`.
+
+`build_exe.bat` również zaktualizowany: lokalny build wymaga ENG+POL Tesseract, uruchamia py_compile i wszystkie testy przed PyInstaller, dołącza Tesseract oraz START-HERE. Nie budować EXE, gdy testy nie przejdą.
+Eksport ustawień wywołuje `save_all()` przed utworzeniem backupu, aby obejmował bieżące zmiany w GUI.

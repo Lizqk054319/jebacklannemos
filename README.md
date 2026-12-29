@@ -4,7 +4,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 
 ## Current implementation
 
-- Redesigned dark violet desktop command center: persistent left navigation, high-contrast status pill, START SCAN / STOP controls, live desktop preview, activity log and live KPI cards for detected offers, active filters, saved purchases and comparable price groups. The Item Registry supports adding, editing, duplicating, enabling/disabling and removing watch rules. Scanner timing settings expose functional Refresh Rate, Action Delay and Restart Delay sliders; Confirm Delay is visibly locked while automated buying is disabled. Account overlay, price history and OCR settings remain separate workspace sections.
+- Redesigned dark violet desktop command center: persistent left navigation, high-contrast status pill, START SCAN / STOP controls, live desktop preview, activity log and live KPI cards for detected offers, active filters, saved purchases and comparable price groups. The Item Registry supports adding, editing, duplicating, enabling/disabling, removing and searching watch rules; double-click a rule to edit it. The history workspace supports live text filtering, CSV export and confirmed clearing; price groups show both newest and oldest sample timestamps. The manual purchase ledger supports deleting selected entries and clearing the ledger. The floating overlay can be dragged and remembers its position. Scanner timing settings expose functional Refresh Rate, Action Delay and Restart Delay sliders; Confirm Delay is visibly locked while automated buying is disabled. Account overlay, price history and OCR settings remain separate workspace sections.
 - Consent prompt before full-desktop capture; OCR is processed locally. The Windows build bundles Tesseract English and Polish (`eng` + `pol`) language data and points the portable OCR engine at its bundled `tessdata` directory. The app checks both language packs before scanning.
 - Conservative automatic market-screen diagnostic using multiple text anchors and exclusions for inventory/chest/selling views.
 - START now tries automatic full-screen 9×4 grid detection when no saved grid exists, then re-validates that the current desktop still shows the market and that the saved grid fits the current capture. Manual selection remains a fallback when automatic detection cannot decide.
@@ -15,6 +15,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 - Listing parser for item, price, seller, enchantments, repairs and expiry where OCR can read them.
 - Filters for item name, maximum price, required enchantments and repair range, exact-name matching, default exclusion of detected colorful/custom names, and optional title-color matching. Color recognition is OCR/image-based and must be validated on the live game UI.
 - Floating overlay with manually entered Roblox nickname, balance, purchase count and profit/loss text.
+- History search is case-insensitive across item, seller, enchant and price-group columns; CSV export uses UTF-8 with BOM and preserves Polish text/enchantment lists. History clearing is confirmed before deletion.
 - Manual purchase history plus comparable-item price summaries (sample count, median, minimum, maximum, newest sample and oldest sample), separated by enchantment/repair/name-color signature. Legacy records without dates remain undated.
 - Confirmed LIFESTEALPVP enchant catalogue in `market_enchants.py`: Niepodpalenie, Szybkość, Spowolnienie, Wytrzymałość, Otrucie and Obrażenia krytyczne. These names were supplied by the player. Texture-to-enchant mapping is not claimed until reference screenshots are captured from the game.
 
@@ -47,6 +48,10 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 ## Build and tests
 
 GitHub Actions builds the Windows executable and bundles Tesseract OCR plus the Polish `pol.traineddata` language pack. The artifact is named `KosaAutoMarket-Windows`. The build verifies that Tesseract reports both `eng` and `pol` before packaging.
+
+The test suite includes `tests/test_market_config.py` for versioned settings backups, invalid ranges and privacy exclusions, plus `tests/test_market_history.py` for history search and CSV export, including Unicode and legacy records with missing enchantment metadata.
+
+For a local Windows build, install Tesseract with both ENG and POL language packs, then run `build_exe.bat`. The script checks OCR languages, compiles all modules, runs the complete test suite and only then builds the portable folder with bundled Tesseract and `START-HERE.txt`. Share the entire `dist/KosaAutoMarket` folder, not only the EXE.
 
 Run unit tests:
 ```bash

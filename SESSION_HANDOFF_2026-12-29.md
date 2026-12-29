@@ -57,3 +57,30 @@ Automatyczny zakup ma pozostać wyłączony, dopóki dialog nie jest stabilnie r
 
 ## Ciągłość pracy
 Nie ma procesu pracującego samodzielnie po zakończeniu tury. Kontynuacja wymaga aktywnej rozmowy i narzędzi; nie obiecywać pracy w tle.
+
+## Dodatkowy zapis prac — 29.12.2026 (workflow UX)
+Po scaleniu PR #7 rozpoczęto branch `feature/market-workflow-ux-hardening`.
+- Historia ofert: dodano wyszukiwarkę działającą na historii i grupach cen, eksport pełnej historii do CSV (UTF-8 BOM, poprawne kolumny), potwierdzane czyszczenie historii oraz kolumnę najstarszej próbki obok najnowszej.
+- Rejestr zakupów: wyraźnie oznaczono go jako ręczny, dodano usuwanie zaznaczonego wpisu i potwierdzane czyszczenie rejestru.
+- Overlay: można go przeciągać; pozycja jest zapisywana w settings i przywracana po ponownym uruchomieniu. Usunięto wymuszanie pozycji przy każdym pokazaniu panelu.
+- Item Registry: dodano wyszukiwarkę, edycję po dwukliku i czyszczenie/anulowanie formularza. Naprawiono duplikowanie reguły — kopia zachowuje rzeczywistą nazwę przedmiotu zamiast dodawać sufiks, który uniemożliwiałby dopasowanie.
+- To zmiany źródłowe w trakcie walidacji. Nie są jeszcze scalone ani wydane; nie udostępniać buildów tej gałęzi jako finalnego EXE.
+
+### Dodatkowe testy i poprawki techniczne — 29.12.2026
+- Dodano `market_history.py`: testowalne funkcje wyszukiwania historii i eksportu CSV.
+- Dodano `tests/test_market_history.py`: testy pustego zapytania, wyszukiwania bez rozróżniania wielkości liter, ignorowania None, eksportu polskich znaków i enchantów oraz starych rekordów bez enchantów.
+- Workflow Python Checks i Windows Build kompiluje teraz `market_history.py`; Windows PyInstaller otrzymał jawny hidden-import tego modułu.
+- Zaktualizowano quick-start Windows Build do aktualnego przycisku START SCAN / Overview.
+- Weryfikacja PR #8 trwa; nie scalać przed sukcesem obu workflow.
+
+### Backup ustawień i prywatność — 29.12.2026
+- Dodano `market_config.py` z wersjonowanym formatem kopii ustawień oraz walidacją reguł i zakresów opóźnień.
+- Dodano `tests/test_market_config.py`: round-trip backupu, wykluczenie danych konta/zgody/współrzędnych monitora, nieobsługiwanej wersji, pustych nazw, nieprawidłowego zakresu napraw i wartości NaN/poza zakresem.
+- GUI Settings: eksport/import JSON z potwierdzeniem zastąpienia filtrów. Backup celowo nie eksportuje nicku, salda, zgody na przechwytywanie ekranu, ścieżki Tesseract ani współrzędnych siatki monitora.
+- GUI Settings: przycisk cofnięcia zapisanej zgody na przechwytywanie pulpitu oraz resetu kalibracji rynku.
+- Oba workflow kompilują `market_config.py`; Windows PyInstaller ma jawny hidden-import.
+- PR #8 nadal wymaga świeżego, końcowego CI po ostatnich commitach; nie scalać przed success.
+
+### Lokalny build Windows — 29.12.2026
+`build_exe.bat` został zaktualizowany: wymaga Tesseract z `eng` i `pol`, instaluje zależności, kompiluje wszystkie moduły (w tym `market_history.py` i `market_config.py`), uruchamia pełny unittest suite, a dopiero potem tworzy folder PyInstaller z dołączonym Tesseract OCR i `START-HERE.txt`. Skrypt kończy się błędem przed budowaniem, jeśli kontrola składni/testy nie przejdą.
+Eksport backupu najpierw zapisuje aktualne wartości kontrolek GUI, więc zmienione, ale jeszcze niezapisane suwaki i checkboxy trafiają do kopii.
