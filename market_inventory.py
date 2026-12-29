@@ -30,9 +30,9 @@ class InventoryVerification:
 def verify_inventory_words(words: list[ScreenWord], expected_item: str) -> InventoryVerification:
     """Require both an inventory anchor and an exact contiguous OCR word sequence."""
     expected = _tokens(expected_item)
-    observed = [_tokens(word.text) for word in words]
-    flat = [token for group in observed for token in group]
-    inventory_detected = any(token in INVENTORY_ANCHORS for token in flat)
+    observed = [(_tokens(word.text), word) for word in words]
+    flat = [(token, word) for tokens, word in observed for token in tokens]
+    inventory_detected = any(token in INVENTORY_ANCHORS for token, _ in flat)
     if not expected:
         return InventoryVerification(inventory_detected, expected_item, False, (),
                                      "Nie podano poprawnej nazwy oczekiwanego przedmiotu.")
@@ -40,10 +40,25 @@ def verify_inventory_words(words: list[ScreenWord], expected_item: str) -> Inven
         return InventoryVerification(False, expected_item, False, (),
                                      "Nie wykryto etykiety Ekwipunek / Inventory.")
     for start in range(0, len(flat) - len(expected) + 1):
-        if flat[start:start + len(expected)] == expected:
-            matched = tuple(flat[start:start + len(expected)])
-            return InventoryVerification(True, expected_item, True, matched,
-                                         "Nazwa przedmiotu została odczytana na ekranie ekwipunku.")
+        candidate = flat[start:start + len(expected)]
+        if [token for token, _ in candidate] != expected:
+            continue
+        boxes = [word for _, word in candidate]
+        # All parts of a multi-word item name must be on one visual text line
+        # and reasonably close horizontally. OCR order alone is insufficient:
+        # otherwise unrelated words elsewhere on the screen could be joined.
+        max_height = max(max(1, word.height) for word in boxes)
+        centers_y = [word.top + word.height / 2 for word in boxes]
+        if max(centers_y) - min(centers_y) > max(6, max_height * 0.8):
+            continue
+        if any(right.left < left.left for left, right in zip(boxes, boxes[1:])):
+            continue
+        if any(right.left - (left.left + left.width) > max(60, max_height * 5)
+               for left, right in zip(boxes, boxes[1:])):
+            continue
+        matched = tuple(token for token, _ in candidate)
+        return InventoryVerification(True, expected_item, True, matched,
+                                     "Nazwa przedmiotu została odczytana jako jeden spójny tekst na ekranie ekwipunku.")
     return InventoryVerification(True, expected_item, False, (),
                                  "Ekwipunek wykryto, ale nie odczytano dokładnej nazwy przedmiotu.")
 
