@@ -57,7 +57,7 @@ class App(QMainWindow):
         super().__init__(); self.cfg=read(CFG,{}); self.rules=self.cfg.get("rules",[]); self.history=read(HIST,[]); self.buys=read(BUYS,[])
         try:self.grid=ScreenRegion.from_dict(self.cfg["market_grid"])
         except Exception:self.grid=None
-        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set(); self.card_results=None; self.card_origin=(0,0); self.page_signature_before=None; self.page_signature_next=None
+        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set(); self.card_results=None; self.card_origin=(0,0); self.page_signature_before=None; self.page_signature_next=None; self.refresh_signature_before=None
         self.setWindowTitle("Kosa AutoMarket"); self.resize(1240,820); self.setMinimumSize(1000,680)
         self.setStyleSheet(f"""QWidget{{background:{BG};color:{TEXT};font-family:Segoe UI}} QFrame#card{{background:{PANEL};border:1px solid #342642;border-radius:12px}} QPushButton{{background:#251b33;border:1px solid #49345f;border-radius:8px;padding:10px;color:white;font-weight:650}} QPushButton:hover{{border:1px solid {PURPLE}}} QPushButton#go{{background:{PURPLE};color:#160c20;border:0;font-weight:900}} QPushButton#stop{{background:#4b1f31;border:1px solid {RED}}} QLineEdit,QDoubleSpinBox,QSpinBox{{background:#100d17;border:1px solid #49345f;border-radius:7px;padding:8px;color:white}} QTabBar::tab{{background:#211a2d;padding:11px 18px}} QTabBar::tab:selected{{background:#49305f}} QTableWidget{{background:#100d17;gridline-color:#30253f}} QHeaderView::section{{background:#251b33;padding:8px}} QPlainTextEdit{{background:#100d17;border:1px solid #30253f;border-radius:7px}}""")
         self.build(); self.timer=QTimer(self); self.timer.timeout.connect(self.scan_step); self.refresh_timer=QTimer(self); self.refresh_timer.timeout.connect(self.refresh_page_step); self.refresh_running=False; self.overlay=Overlay(self); self.restore(); self.refresh_tables(); self.check_ocr(); self.grid_status()
@@ -406,8 +406,16 @@ class App(QMainWindow):
         try:
             pair,_=self._navigation_pair()
             if pair is None: QMessageBox.warning(self,"Brak przycisków","Nie wykryto jednoznacznej pary. Żadne kliknięcie nie zostanie wykonane."); return
+            if not self.grid:
+                QMessageBox.warning(self,"Brak siatki","Odświeżanie wymaga ustawionej siatki 9×4, aby sprawdzić, czy strona faktycznie się zmieniła.")
+                return
+            baseline=self._read_market_page_signature()
+            if baseline is None:
+                QMessageBox.warning(self,"Nie można zweryfikować strony","OCR nie odczytał wystarczającej liczby kart strony bazowej. Niczego nie kliknięto.")
+                return
             answer=QMessageBox.question(self,"Potwierdź odświeżanie",f"Wykryto zielony przycisk {pair.next} i czerwony {pair.previous}. Upewnij się, że Roblox z otwartym rynkiem jest pod spodem. Program będzie klikał zielony, a następnie czerwony. Nie będzie kupował ofert. Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
             if answer!=QMessageBox.Yes: return
+            self.refresh_signature_before=baseline
             self.refresh_running=True; self.refresh_start_btn.setEnabled(False); self.refresh_stop_btn.setEnabled(True)
             self.refresh_status.setText("● ODŚWIEŻANIE AKTYWNE"); self.refresh_status.setStyleSheet(f"color:{GREEN};font-weight:bold")
             self.log("Uruchomiono odświeżanie stron."); self.overlay.refresh(); self.overlay.show(); self.overlay.move(max(10,pyautogui.size().width-275),70); self.hide(); self.refresh_page_step()
@@ -425,12 +433,26 @@ class App(QMainWindow):
         try:
             pair,offset=self._navigation_pair()
             if pair is None: self.stop_page_refresh("Przerwano: para nie została potwierdzona ponownie."); return
+            current=self._read_market_page_signature()
+            if current is None or not page_change_observed(self.refresh_signature_before,current):
+                self.stop_page_refresh("Przerwano: OCR nie potwierdził zmiany strony; czerwony przycisk nie został kliknięty.")
+                return
             pyautogui.click(pair.previous[0]+offset[0],pair.previous[1]+offset[1])
-            self.refresh_status.setText("Kliknięto czerwony przycisk — powrót. Oczekiwanie na kolejny cykl.")
-            self.refresh_timer.start(int(self.refresh_delay.value()*1000))
+            self.refresh_status.setText("Kliknięto czerwony przycisk — sprawdzam powrót do strony bazowej.")
+            QTimer.singleShot(int(self.transition_delay.value()*1000),self.refresh_resume_step)
         except Exception as e: self.stop_page_refresh("Błąd: "+str(e))
+    def refresh_resume_step(self):
+        if not self.refresh_running:return
+        returned=self._read_market_page_signature()
+        if returned is None or not page_return_observed(self.refresh_signature_before,returned):
+            self.stop_page_refresh("Przerwano: OCR nie potwierdził powrotu do strony bazowej.")
+            return
+        self.refresh_signature_before=returned
+        self.refresh_status.setText("Powrót do strony bazowej potwierdzony — następny cykl za chwilę.")
+        self.refresh_timer.start(int(self.refresh_delay.value()*1000))
+
     def stop_page_refresh(self,reason="Odświeżanie zatrzymane."):
-        self.refresh_running=False; self.refresh_timer.stop(); self.refresh_start_btn.setEnabled(True); self.refresh_stop_btn.setEnabled(False)
+        self.refresh_running=False; self.refresh_signature_before=None; self.refresh_timer.stop(); self.refresh_start_btn.setEnabled(True); self.refresh_stop_btn.setEnabled(False)
         self.overlay.hide(); self.showNormal(); self.raise_(); self.activateWindow()
         self.refresh_status.setText(reason); self.refresh_status.setStyleSheet(f"color:{YELLOW};font-weight:bold"); self.log(reason)
     def stop_all(self):
