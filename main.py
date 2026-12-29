@@ -533,6 +533,9 @@ class App(QMainWindow):
                 QMessageBox.warning(self,"Brak przycisków","Tryb ciągły wymaga jednoznacznego wykrycia czerwonego i zielonego przycisku. Niczego nie kliknięto."); return
             answer=QMessageBox.question(self,"Potwierdź tryb ciągły",f"Po każdym skanowaniu siatki program kliknie zielony przycisk {pair.next}, poczeka, ponownie wykryje kontrolki i kliknie czerwony {pair.previous}. Potem rozpocznie kolejny skan. Zakupy są wyłączone. Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
             if answer!=QMessageBox.Yes:return
+        # Deduplication is scoped to one explicit START session. Keeping keys from
+        # a previous run would silently suppress every previously scanned slot.
+        self.seen.clear()
         self.running=True; self.index=0; self.scanned=0; self.scan_cycles=1; self.card_results=None; self.start.setEnabled(False); self.stop.setEnabled(True); self.status.setText("● SKANOWANIE"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold")
         self.overlay.refresh(); self.overlay.show(); self.overlay.move(max(10,pyautogui.size().width-275),70); self.hide()
         self.move_to_slot(0)
