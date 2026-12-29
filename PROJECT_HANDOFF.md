@@ -333,3 +333,23 @@ Settings w branch `feature/market-workflow-ux-hardening` mają też wersjonowany
 
 `build_exe.bat` również zaktualizowany: lokalny build wymaga ENG+POL Tesseract, uruchamia py_compile i wszystkie testy przed PyInstaller, dołącza Tesseract oraz START-HERE. Nie budować EXE, gdy testy nie przejdą.
 Eksport ustawień wywołuje `save_all()` przed utworzeniem backupu, aby obejmował bieżące zmiany w GUI.
+
+
+## Zapis postępu — 29.12.2026, automatyczny onboarding rynku
+
+- PR #8 „Improve market workflow UI, history and overlay” został scalony do `main` po sukcesie Python Checks i Windows Build. Merge commit: `7015372a6c38e842dc33edbdcd52055113e14234`. Windows Build run `52548855851` zakończył się sukcesem; artifact kontrolny `KosaAutoMarket-Windows` ID `18155163545` istnieje, ale nie jest finalnym wydaniem.
+- Utworzono branch `feature/automatic-market-onboarding-diagnostics`. Dodano `market_onboarding.py` i `tests/test_market_onboarding.py`.
+- Nowa pełna diagnostyka: po zgodzie na ekran użytkownik otwiera rynek; aplikacja rozpoznaje rynek, automatycznie wykrywa siatkę 9×4, odczytuje karty i powoli najeżdża na maksymalnie cztery czytelne oferty. Tooltip jest sprawdzany względem nazwy i ceny karty.
+- Item Registry i START są blokowane do czasu potwierdzenia minimum trzech tooltipów oraz wykrycia pola sprzedawcy przynajmniej raz. Profil zapisuje rozdzielczość, anchor-y, siatkę i zweryfikowane próbki. Zmiana rozdzielczości, reset siatki lub cofnięcie zgody unieważnia gotowość.
+- Diagnostyka nie klika ofert ani przycisków zakupu. Automatyczny zakup nadal nie istnieje.
+- Do walidacji na prawdziwym ekranie Roblox nadal potrzebny będzie raport diagnostyczny użytkownika. Obecny proces jest zaimplementowany, ale nie można twierdzić, że OCR i auto-grid działają niezawodnie na jego konkretnym UI bez takiego testu.
+- Nowy moduł musi być objęty Python Checks i Windows Build; PyInstaller ma jawny hidden import.
+
+- Uzupełnienie workflow: po starcie aplikacji zgoda na przechwytywanie ekranu jest pytana automatycznie; po zaakceptowaniu aplikacja sama rozpoczyna pełną diagnostykę rynku (bez konieczności klikania przycisku). Rynek powinien być otwarty przed uruchomieniem programu. Jeśli rynek nie jest widoczny lub diagnostyka nie przejdzie, można ją ponowić w zakładce Skaner rynku.
+
+
+### Utwardzenie pewności OCR — 29.12.2026
+- `market_onboarding.py` wymaga teraz średniej pewności Tesseract co najmniej 55% dla potwierdzenia tooltipa.
+- `build_market_profile` ponownie sprawdza próg, więc ręcznie oznaczona jako verified próbka z niską pewnością nie odblokuje aplikacji.
+- Dodano testy niskiej pewności dla próbki i profilu.
+- README i handoffy poprawiono również pod kątem wcześniejszego błędnego zapisu sekwencji `\\n` jako tekstu zamiast prawdziwych nowych linii.

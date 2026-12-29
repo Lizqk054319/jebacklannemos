@@ -57,3 +57,16 @@ Run unit tests:
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+
+## Pierwsze uruchomienie i pełna diagnostyka rynku
+
+Po zaakceptowaniu lokalnego przechwytywania ekranu aplikacja automatycznie rozpoczyna pełną diagnostykę, jeśli rynek LIFESTEALPVP jest już widoczny. Jeśli rynek nie był otwarty albo OCR nie zadziałał, można ponowić diagnostykę przyciskiem w zakładce Skaner rynku. Program próbuje automatycznie rozpoznać rynek i siatkę 9 × 4, odczytuje widoczne karty, a następnie powoli najeżdża na maksymalnie cztery czytelne oferty. Każdy tooltip jest porównywany z nazwą i ceną odpowiadającej mu karty.
+
+Item Registry oraz START są odblokowywane dopiero po uzyskaniu co najmniej trzech zgodnych odczytów tooltipów i wykryciu pola sprzedawcy w co najmniej jednej próbce. Niepowodzenie, nieczytelny tooltip lub niezgodność nazwy/ceny blokują gotowość. Zmiana rozdzielczości wymaga ponownej diagnostyki. Diagnostyka używa wyłącznie widocznego UI, porusza kursorem, ale nie klika ofert ani nie dokonuje zakupów.
+
+Ta procedura jest nowym etapem automatycznego onboardingu, ale nadal wymaga testu na rzeczywistym rynku Roblox użytkownika. Syntetyczne testy jednostkowe nie potwierdzają jeszcze skuteczności OCR na jego ekranie.
+
+
+### Kryterium pewności OCR
+Wynik tooltipa jest uznawany za potwierdzony tylko wtedy, gdy nazwa i cena zgadzają się z kartą, a średnia pewność OCR wynosi co najmniej 55%. Niższa pewność blokuje zaliczenie diagnostyki.
