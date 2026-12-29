@@ -163,6 +163,22 @@ def matches_rule(listing: Listing, rule: dict) -> bool:
     return True
 
 
+
+def listing_seen_key(listing: Listing, observation_key=None) -> tuple:
+    """Deduplicate repeated scans of one card slot without merging distinct offers.
+
+    The caller should pass a stable (page signature, slot index) identity when
+    available. This preserves two same-name/same-price offers in different
+    slots while suppressing the same visible slot on subsequent refresh cycles.
+    """
+    content = (
+        listing.item.casefold(), listing.price, listing.seller,
+        tuple(normalize_enchant(x) for x in listing.enchants),
+        listing.repairs, listing.name_color,
+    )
+    return (observation_key, content) if observation_key is not None else (None, content)
+
+
 def comparable_key(listing: Listing) -> tuple:
     return (listing.item.casefold(), tuple(sorted(normalize_enchant(x) for x in listing.enchants)),
             listing.repairs, listing.name_color)
