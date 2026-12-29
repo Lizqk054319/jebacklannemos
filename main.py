@@ -304,7 +304,7 @@ class App(QMainWindow):
         privacy_note=QLabel("Zgoda na analizę pulpitu jest zapamiętywana lokalnie. Możesz ją cofnąć; przy następnym przechwyceniu aplikacja zapyta ponownie. Kalibrację siatki można usunąć, aby wykryć ją od nowa."); privacy_note.setWordWrap(True); privacy_note.setStyleSheet(f"color:{MUTED}"); pr.addWidget(privacy_note)
         row=QHBoxLayout(); revoke=QPushButton("COFNIJ ZGODĘ NA EKRAN"); revoke.clicked.connect(self.revoke_screen_consent); reset_grid=QPushButton("RESETUJ SIATKĘ RYNKU"); reset_grid.clicked.connect(self.reset_market_grid); row.addWidget(revoke); row.addWidget(reset_grid); pr.addLayout(row); v.addWidget(privacy)
         npc,nl=self.card(); nl.addWidget(QLabel("AUTOMATYCZNY POWRÓT DO NPC"))
-        npc_note=QLabel("Jednorazowo wskaż NPC na zrzucie ekranu świata. Po zweryfikowanym zakupie aplikacja może kliknąć ten punkt dokładnie raz, a następnie wymaga dwóch odczytów potwierdzających ponowne otwarcie rynku. Nie porusza postacią ani kamerą. Jeśli ekran/monitor zmieni geometrię, kliknięcie zostanie zablokowane.")
+        npc_note=QLabel("Jednorazowo wskaż NPC na zrzucie ekranu świata. Po każdym zweryfikowanym zakupie aplikacja może kliknąć ten punkt dokładnie raz, a następnie wymaga dwóch odczytów potwierdzających ponowne otwarcie rynku. Przy włączonym auto-buy nowy zakup jest możliwy dopiero po ręcznej weryfikacji inventory i potwierdzeniu powrotu. Nie porusza postacią ani kamerą. Jeśli ekran/monitor zmieni geometrię, kliknięcie zostanie zablokowane.")
         npc_note.setWordWrap(True); npc_note.setStyleSheet(f"color:{MUTED}"); nl.addWidget(npc_note)
         self.auto_npc_return=QCheckBox("PO ZWERYFIKOWANYM ZAKUPIE OTWÓRZ RYNEK PONOWNIE")
         self.auto_npc_return.setChecked(False); self.auto_npc_return.toggled.connect(self._toggle_npc_return); nl.addWidget(self.auto_npc_return)
@@ -321,13 +321,16 @@ class App(QMainWindow):
             self.save_all()
 
     def _toggle_npc_return(self, enabled):
-        if enabled and not self.cfg.get("npc_interaction_point"):
-            QMessageBox.warning(self, "Brak kalibracji NPC",
-                "Najpierw wybierz punkt NPC ze zrzutu ekranu w zwykłym widoku świata.")
-            self.auto_npc_return.blockSignals(True)
-            self.auto_npc_return.setChecked(False)
-            self.auto_npc_return.blockSignals(False)
-            enabled = False
+        if enabled:
+            try:
+                NPCInteractionPoint.from_dict(self.cfg.get("npc_interaction_point"))
+            except Exception:
+                QMessageBox.warning(self, "Brak kalibracji NPC",
+                    "Najpierw wybierz poprawny punkt NPC ze zrzutu ekranu w zwykłym widoku świata.")
+                self.auto_npc_return.blockSignals(True)
+                self.auto_npc_return.setChecked(False)
+                self.auto_npc_return.blockSignals(False)
+                enabled = False
         if hasattr(self, "cfg"):
             self.cfg["auto_npc_return_enabled"] = bool(enabled)
             self.save_all()
@@ -748,6 +751,13 @@ class App(QMainWindow):
 
     def choose_npc_point(self):
         if not self.ensure_screen_consent():
+            return
+        answer = QMessageBox.question(
+            self, "Przygotuj widok NPC",
+            "Przełącz się do Roblox, zamknij rynek i ekwipunek, a następnie ustaw kamerę tak, aby NPC otwierający rynek był wyraźnie widoczny. Po kliknięciu TAK aplikacja na chwilę ukryje swoje okna i zrobi zrzut do kalibracji.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+        )
+        if answer != QMessageBox.Yes:
             return
         try:
             image, origin = self._capture_game_desktop()
