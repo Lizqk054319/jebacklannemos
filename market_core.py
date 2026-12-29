@@ -75,6 +75,8 @@ def parse_tooltip(text: str) -> Listing:
             result.seller = line.split(":", 1)[1].strip()
         elif re.search(r"(?i)^(?:wygasa za|expires in)\s*:", line):
             result.expires = line.split(":", 1)[1].strip()
+        elif any(marker in low for marker in ("kliknij", "aby kup", "click", "to buy", "to purchase")):
+            continue
         elif re.search(r"(?i)^(?:naprawy|repairs)\s*:", line):
             found = re.search(r"\d+", line)
             result.repairs = int(found.group()) if found else None
