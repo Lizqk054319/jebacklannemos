@@ -1,0 +1,71 @@
+import unittest
+from types import SimpleNamespace
+
+from market_onboarding import (
+    choose_sample_cards, validate_tooltip_sample, build_market_profile,
+    profile_matches_screen,
+)
+
+
+class OnboardingTests(unittest.TestCase):
+    def setUp(self):
+        self.cards = [
+            SimpleNamespace(index=0, item="Diamond Helmet", price=1200),
+            SimpleNamespace(index=1, item="Diamond Helmet", price=1100),
+            SimpleNamespace(index=2, item="Netherite Sword", price=2500),
+            SimpleNamespace(index=3, item="", price=None),
+        ]
+
+    def test_sample_selection_skips_duplicates_and_unreadable_cards(self):
+        selected = choose_sample_cards(self.cards, 4)
+        self.assertEqual([card.index for card in selected], [0, 2])
+
+    def test_tooltip_must_match_card_name_and_price(self):
+        sample = validate_tooltip_sample(
+            self.cards[0],
+            "Diamond Helmet\nCena: 1.2k\nSprzedawca: Steve\nNaprawy: 2",
+            0.91,
+        )
+        self.assertTrue(sample.verified)
+        self.assertTrue(sample.seller_detected)
+        self.assertTrue(sample.repairs_detected)
+        self.assertAlmostEqual(sample.confidence, 0.91)
+
+    def test_mismatched_tooltip_is_rejected(self):
+        sample = validate_tooltip_sample(
+            self.cards[0], "Netherite Sword\nCena: 2.5k\nSprzedawca: Alex"
+        )
+        self.assertFalse(sample.verified)
+
+    def test_profile_requires_three_verified_tooltips_and_seller(self):
+        report = SimpleNamespace(
+            market_detected=True, screen_width=1920, screen_height=1080,
+            market_score=8, anchors_found=["search", "seller", "price"],
+        )
+        grid = SimpleNamespace(as_dict=lambda: {
+            "left": 100, "top": 100, "width": 900, "height": 400
+        })
+        samples = [
+            SimpleNamespace(slot_index=i, verified=True, seller_detected=(i == 0))
+            for i in range(3)
+        ]
+        profile = build_market_profile(report, grid, samples)
+        self.assertIsNotNone(profile)
+        self.assertTrue(profile["ready"])
+        self.assertTrue(profile_matches_screen(profile, 1920, 1080))
+        self.assertFalse(profile_matches_screen(profile, 1280, 720))
+
+    def test_profile_rejects_insufficient_or_missing_seller_evidence(self):
+        report = SimpleNamespace(
+            market_detected=True, screen_width=1920, screen_height=1080,
+            market_score=8, anchors_found=["search", "seller", "price"],
+        )
+        grid = SimpleNamespace(as_dict=lambda: {"left": 0, "top": 0, "width": 900, "height": 400})
+        too_few = [SimpleNamespace(slot_index=0, verified=True, seller_detected=True)]
+        no_seller = [SimpleNamespace(slot_index=i, verified=True, seller_detected=False) for i in range(3)]
+        self.assertIsNone(build_market_profile(report, grid, too_few))
+        self.assertIsNone(build_market_profile(report, grid, no_seller))
+
+
+if __name__ == "__main__":
+    unittest.main()
