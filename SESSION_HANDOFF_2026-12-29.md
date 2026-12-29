@@ -22,10 +22,14 @@ PR #6 „Require stable two-frame inventory verification” został scalony do m
 
 ## GUI — rozpoczęty redesign
 Branch: `feature/gui-command-center-redesign`.
-- Commit `782f6dd75dd276baed312526f2442f04548c7f25`: przebudowa głównego GUI.
-- Zmiana w `main.py`: nowy ciemny fioletowy styl, lewa nawigacja, nagłówek CONTROL CENTER, panel hero z START SCAN / STOP / PODGLĄD EKRANU, cztery KPI (wykryte oferty, aktywne filtry, zapisane zakupy, grupy cen), podgląd pulpitu i LIVE ACTIVITY; KPI odświeżają się z danymi.
-- Commit `4d7c61672f9f3b4a97c6ef0f90d6776f47b2027f`: README opisuje nowy układ i START SCAN.
-- To pierwszy etap redesignu, nie pełne zakończenie GUI. Należy sprawdzić Python Checks/Windows Build dla branch, naprawić ewentualne błędy i dopracować: Item Registry, oddzielną listę BUYING/SELLING, edycję/duplikowanie/usuwanie reguł, tabelę ofert i historię, ustawienia Refresh Rate / Confirm Delay / Restart Delay / Action Delay, overlay, walidację pól, responsywność i spójność widoków.
+- Commit `782f6dd75dd276baed312526f2442f04548c7f25`: pierwszy etap redesignu dashboardu.
+- Commit `de360f44f0551657aeccc7e37dfc13e90085a829`: rozbudowa Item Registry i timing controls.
+- Commit `d58c3c9dd632c3a607cf415de3c95af965839aad`: inicjalizacja stanu edycji reguły.
+- Commit `6e6b00515caaf467a19cd57019b8c672f89d7754`: aktualizacja README.
+- `main.py`: nowy ciemny fioletowy styl, lewa nawigacja, nagłówek CONTROL CENTER, panel hero z START SCAN / STOP / PODGLĄD EKRANU, cztery KPI (wykryte oferty, aktywne filtry, zapisane zakupy, grupy cen), podgląd pulpitu i LIVE ACTIVITY. KPI odświeżają się z danymi.
+- Item Registry ma teraz dodawanie, edycję, duplikowanie, usuwanie i włączanie/wyłączanie reguł; zachowuje istniejący format konfiguracji.
+- Settings ma funkcjonalne suwaki Refresh Rate, Action Delay i Restart Delay połączone z istniejącymi parametrami skanera. Confirm Delay jest jawnie zablokowany, bo automatyczny zakup pozostaje wyłączony.
+- To nadal etapowy redesign, nie pełne zakończenie GUI. Należy sprawdzić Python Checks/Windows Build dla branch, naprawić ewentualne błędy i dopracować tabele, UX historii, overlay, walidację pól, responsywność i spójność widoków; nie dodawać atrap BUYING/SELLING bez rzeczywistej logiki.
 - Nie dodawać atrap kontrolek bez działania; zachować zgodność ze starym settings.json.
 
 ## Stan funkcji / granice
