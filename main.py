@@ -9,7 +9,7 @@ from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image,missing_ocr_languages,tessdata_path_for_executable
 from market_navigation import detect_navigation_buttons, detect_market_navigation
 from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card,listing_seen_key
-from market_cards import read_visible_cards, card_identity_matches, page_signature, page_change_observed, page_return_observed
+from market_cards import read_visible_cards, read_visible_card, card_identity_matches, page_signature, page_change_observed, page_return_observed
 from market_purchase import detect_purchase_dialog, purchase_dialogs_stable
 from market_purchase_flow import authorize_purchase
 from market_inventory import analyse_inventory_screen, analyse_inventory_stable
@@ -1260,13 +1260,10 @@ class App(QMainWindow):
         # the exact slot from the fresh full-screen capture and require the
         # same item, price and known title color before clicking it.
         try:
-            fresh_cards = read_visible_cards(
-                current_image, current_grid, self.cols.value(), self.rows.value()
+            fresh_card = read_visible_card(
+                current_image, current_grid, slot_index, self.cols.value(), self.rows.value()
             )
-            if (
-                slot_index < 0 or slot_index >= len(fresh_cards)
-                or not card_identity_matches(card, fresh_cards[slot_index])
-            ):
+            if not card_identity_matches(card, fresh_card):
                 raise RuntimeError(
                     "Oferta w wybranym slocie zmieniła się lub OCR nie potwierdził identycznej nazwy, ceny i koloru. "
                     "Możliwa zmiana strony albo wykupienie oferty."
