@@ -115,7 +115,7 @@ class App(QMainWindow):
         self.exact_name=QCheckBox("Wymagaj dokładnej nazwy"); self.ignore_named=QCheckBox("Ignoruj kolorowe/custom nazwy (domyślnie)"); self.ignore_named.setChecked(True)
         l.addWidget(self.exact_name); l.addWidget(self.ignore_named)
         colorrow=QHBoxLayout(); colorrow.addWidget(QLabel("Kolor nazwy:")); self.name_color=QComboBox(); self.name_color.addItem("Dowolny",""); self.name_color.addItem("Biały / neutralny","neutral"); self.name_color.addItem("Czerwony","red"); self.name_color.addItem("Niebieski","blue"); self.name_color.addItem("Zielony","green"); self.name_color.addItem("Żółty","yellow"); self.name_color.addItem("Fioletowy","purple"); colorrow.addWidget(self.name_color); l.addLayout(colorrow)
-        row=QHBoxLayout(); self.minrep=QSpinBox(); self.minrep.setRange(0,999); self.minrep.setPrefix("Naprawy min: "); self.maxrep=QSpinBox(); self.maxrep.setRange(0,999); self.maxrep.setPrefix("Naprawy max: "); add=QPushButton("DODAJ FILTR"); add.clicked.connect(self.add_rule); row.addWidget(self.minrep); row.addWidget(self.maxrep); row.addWidget(add); l.addLayout(row); v.addWidget(f)
+        row=QHBoxLayout(); self.minrep_enabled=QCheckBox("Min"); self.minrep=QSpinBox(); self.minrep.setRange(0,999); self.minrep.setPrefix("Naprawy min: "); self.maxrep_enabled=QCheckBox("Max"); self.maxrep=QSpinBox(); self.maxrep.setRange(0,999); self.maxrep.setPrefix("Naprawy max: "); add=QPushButton("DODAJ FILTR"); add.clicked.connect(self.add_rule); row.addWidget(self.minrep_enabled); row.addWidget(self.minrep); row.addWidget(self.maxrep_enabled); row.addWidget(self.maxrep); row.addWidget(add); l.addLayout(row); v.addWidget(f)
         self.rules_table=QTableWidget(0,7); self.rules_table.setHorizontalHeaderLabels(["PRZEDMIOT","LIMIT","ENCHANTY","NAPRAWY","NAZWA","KOLOR","AKTYWNY"]); self.style_table(self.rules_table); v.addWidget(self.rules_table,1)
         row=QHBoxLayout(); rm=QPushButton("USUŃ"); rm.clicked.connect(self.remove_rule); tg=QPushButton("WŁĄCZ / WYŁĄCZ"); tg.clicked.connect(self.toggle_rule); row.addWidget(rm); row.addWidget(tg); row.addStretch(); v.addLayout(row); self.tabs.addTab(p,"Filtry")
     def make_account(self):
@@ -714,7 +714,7 @@ class App(QMainWindow):
     def add_rule(self):
         name=self.item.text().strip()
         if not name:QMessageBox.warning(self,"Filtr","Wpisz nazwę przedmiotu."); return
-        self.rules.append({"item":name,"limit":self.limit.value(),"enchants":[x.strip() for x in self.enchants.text().split(",") if x.strip()],"min_repairs":self.minrep.value() or None,"max_repairs":self.maxrep.value() or None,"exact_name":self.exact_name.isChecked(),"ignore_named":self.ignore_named.isChecked(),"name_color":self.name_color.currentData() or None,"enabled":True}); self.item.clear(); self.enchants.clear(); self.save_all(); self.refresh_tables()
+        self.rules.append({"item":name,"limit":self.limit.value(),"enchants":[x.strip() for x in self.enchants.text().split(",") if x.strip()],"min_repairs":self.minrep.value() if self.minrep_enabled.isChecked() else None,"max_repairs":self.maxrep.value() if self.maxrep_enabled.isChecked() else None,"exact_name":self.exact_name.isChecked(),"ignore_named":self.ignore_named.isChecked(),"name_color":self.name_color.currentData() or None,"enabled":True}); self.item.clear(); self.enchants.clear(); self.save_all(); self.refresh_tables()
     def remove_rule(self):
         r=self.rules_table.currentRow()
         if r>=0:self.rules.pop(r); self.save_all(); self.refresh_tables()
@@ -731,7 +731,7 @@ class App(QMainWindow):
     def refresh_tables(self):
         self.rules_table.setRowCount(0)
         for r in self.rules:
-            i=self.rules_table.rowCount(); self.rules_table.insertRow(i); vals=[r.get("item",""),r.get("limit",""),", ".join(r.get("enchants",[])),f"{r.get('min_repairs') or '—'}–{r.get('max_repairs') or '—'}","DOKŁADNA" if r.get("exact_name") else ("IGNORUJ" if r.get("ignore_named",True) else "DOWOLNA"),r.get("name_color") or "—","TAK" if r.get("enabled",True) else "NIE"]
+            i=self.rules_table.rowCount(); self.rules_table.insertRow(i); vals=[r.get("item",""),r.get("limit",""),", ".join(r.get("enchants",[])),f"{r.get('min_repairs') if r.get('min_repairs') is not None else '—'}–{r.get('max_repairs') if r.get('max_repairs') is not None else '—'}","DOKŁADNA" if r.get("exact_name") else ("IGNORUJ" if r.get("ignore_named",True) else "DOWOLNA"),r.get("name_color") or "—","TAK" if r.get("enabled",True) else "NIE"]
             for c,x in enumerate(vals):self.rules_table.setItem(i,c,QTableWidgetItem(str(x)))
         self.histtable.setRowCount(0)
         for r in reversed(self.history[-500:]):
