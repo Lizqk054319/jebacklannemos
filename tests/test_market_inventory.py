@@ -37,6 +37,24 @@ class InventoryVerificationTests(unittest.TestCase):
         result = verify_inventory_words([w("Inventory"), w("Diamond")], "")
         self.assertFalse(result.item_found)
 
+    def test_does_not_join_words_from_different_screen_rows(self):
+        words = [
+            ScreenWord("Inventory", 95, 10, 10, 70, 12),
+            ScreenWord("Diamond", 95, 10, 100, 55, 12),
+            ScreenWord("Sword", 95, 10, 150, 45, 12),
+        ]
+        result = verify_inventory_words(words, "Diamond Sword")
+        self.assertFalse(result.item_found)
+
+    def test_does_not_join_distant_words_on_same_row(self):
+        words = [
+            ScreenWord("Inventory", 95, 10, 10, 70, 12),
+            ScreenWord("Diamond", 95, 10, 100, 55, 12),
+            ScreenWord("Sword", 95, 400, 100, 45, 12),
+        ]
+        result = verify_inventory_words(words, "Diamond Sword")
+        self.assertFalse(result.item_found)
+
 
 if __name__ == "__main__":
     unittest.main()
