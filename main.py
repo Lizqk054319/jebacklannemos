@@ -62,7 +62,7 @@ class Overlay(QWidget):
         if self.drag_offset is not None:
             self.drag_offset=None; self.app.cfg["overlay_position"]=[self.x(),self.y()]; self.app.save_all()
     def refresh(self):
-        self.info.setText(f"KOSA • LIVE\\nRoblox: {self.app.nick.text() or '—'}\\nSaldo: {self.app.balance.text() or '—'}\\nKupione: {len(self.app.buys)}\\nBilans: {self.app.pnl.text() or '—'}\\nTryb: {'ODŚWIEŻANIE' if self.app.refresh_running else 'SKANOWANIE' if self.app.running else 'STOP'}")
+        self.info.setText(f"KOSA • LIVE\nRoblox: {self.app.nick.text() or '—'}\nSaldo: {self.app.balance.text() or '—'}\nKupione: {len(self.app.buys)}\nBilans: {self.app.pnl.text() or '—'}\nTryb: {'ODŚWIEŻANIE' if self.app.refresh_running else 'SKANOWANIE' if self.app.running else 'STOP'}")
 
 class App(QMainWindow):
     def __init__(self):
@@ -452,7 +452,7 @@ class App(QMainWindow):
             else:
                 self.log("Weryfikacja ekwipunku niepotwierdzona: " + result.reason)
                 QMessageBox.warning(self, "Nie potwierdzono itemu",
-                    result.reason + "\\n\\nNie traktuję tego jako potwierdzenia zakupu.")
+                    result.reason + "\n\nNie traktuję tego jako potwierdzenia zakupu.")
         except Exception as e:
             QMessageBox.warning(self, "Weryfikacja ekwipunku", str(e))
 
@@ -929,7 +929,7 @@ class App(QMainWindow):
     def toggle_overlay(self):
         self.save_all()
         if self.overlay.isVisible():self.overlay.hide()
-        else:self.overlay.refresh(); self.overlay.show(); self.overlay.move(20,80)
+        else:self.overlay.refresh(); self.overlay.show()
     def refresh_tables(self):
         if hasattr(self,"kpi_offers"):
             self.kpi_offers.setText(str(len(self.history)))
