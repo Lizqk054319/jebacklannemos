@@ -320,3 +320,6 @@ Użytkownik polecił kontynuować projekt całościowo, nie tylko najważniejsze
 
 ### Ważne ograniczenie ciągłości
 Praca może być wykonywana tylko w aktywnej turze z dostępnymi narzędziami. Nie ma procesu działającego samodzielnie po zakończeniu odpowiedzi; nie obiecywać pracy w tle.
+
+## Najnowszy zapis rozmowy
+Pełny handoff sesji 29.12.2026 (scalenie PR #6, redesign GUI, żądanie użytkownika, ograniczenia i następne zadania): `SESSION_HANDOFF_2026-12-29.md`.
