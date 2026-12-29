@@ -96,6 +96,35 @@ def _color_name(image: Image.Image, box: tuple[int, int, int, int]) -> str:
 
 
 
+
+def card_identity_matches(expected: VisibleCard, observed: VisibleCard,
+                          price_tolerance: float = 0.0) -> bool:
+    """Require the same exact listing identity in the same slot before a purchase click.
+
+    Names are normalized for Unicode/spacing differences, but not substring
+    matched. Price tolerance defaults to effectively exact (one cent) because
+    this is a stale-card race guard, not a fuzzy OCR matcher.
+    """
+    import unicodedata
+
+    def normalized(value: str) -> str:
+        value = unicodedata.normalize("NFKD", str(value).casefold())
+        return "".join(ch for ch in value if ch.isalnum())
+
+    expected_name = normalized(expected.item)
+    observed_name = normalized(observed.item)
+    if not expected_name or expected_name != observed_name:
+        return False
+    if expected.price is None or observed.price is None:
+        return False
+    tolerance = max(0.01, abs(float(expected.price)) * max(0.0, float(price_tolerance)))
+    if abs(float(expected.price) - float(observed.price)) > tolerance:
+        return False
+    if expected.title_color not in ("", "unknown") and observed.title_color != expected.title_color:
+        return False
+    return True
+
+
 def page_signature(cards: list[VisibleCard]) -> tuple:
     """Stable per-slot identity snapshot used to verify pagination transitions."""
     import unicodedata
