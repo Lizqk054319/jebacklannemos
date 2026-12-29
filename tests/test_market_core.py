@@ -74,6 +74,17 @@ Cena: 1.1k""")
         self.assertFalse(matches_rule(Listing(item="Diamond Sword", price=100, repairs=1), {"item": "Diamond Sword", "limit": 100, "max_repairs": 0}))
         self.assertFalse(matches_rule(Listing(item="Diamond Sword", price=100, repairs=None), {"item": "Diamond Sword", "limit": 100, "min_repairs": 0}))
 
+    def test_enchantment_requirement_modes(self):
+        plain = Listing(item="Diamond Sword", price=100, enchants=[])
+        enchanted = Listing(item="Diamond Sword", price=100, enchants=["Sharpness I"])
+        self.assertTrue(matches_rule(plain, {"item": "Diamond Sword", "limit": 100, "enchant_mode": "any"}))
+        self.assertTrue(matches_rule(plain, {"item": "Diamond Sword", "limit": 100, "enchant_mode": "none"}))
+        self.assertFalse(matches_rule(enchanted, {"item": "Diamond Sword", "limit": 100, "enchant_mode": "none"}))
+        self.assertTrue(matches_rule(enchanted, {"item": "Diamond Sword", "limit": 100, "enchant_mode": "required", "enchants": ["Sharpness I"]}))
+        self.assertFalse(matches_rule(plain, {"item": "Diamond Sword", "limit": 100, "enchant_mode": "required", "enchants": ["Sharpness I"]}))
+        self.assertFalse(matches_rule(enchanted, {"item": "Diamond Sword", "limit": 100, "enchant_mode": "required", "enchants": []}))
+        self.assertFalse(matches_rule(plain, {"item": "Diamond Sword", "limit": 100, "enchant_mode": "unknown"}))
+
     def test_exact_name_and_custom_name_color_filters(self):
         listing = Listing(item="LifeSteal Pickaxe", price=500, name_color="red")
         base = {"item": "LifeSteal Pickaxe", "limit": 500, "ignore_named": False}
