@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from market_vision import ScreenWord
 from market_inventory import verify_inventory_words, analyse_inventory_stable
 
