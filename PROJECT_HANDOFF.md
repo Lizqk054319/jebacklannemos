@@ -205,3 +205,13 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - PR #4 jest scalony. Nie wysyłać artefaktu z wcześniejszego runu `52524480733` jako finalnego EXE — zawierał tylko wcześniejszy stan funkcji.
 - Nadal brak walidacji na rzeczywistym screenshotcie użytkownika. Automatyczna detekcja siatki jest eksperymentalna. Dialog zakupu jest rozpoznawany stabilnie w trybie read-only; aplikacja nie klika jeszcze ofert ani zielonej wełny. Automatyczna weryfikacja ekwipunku i powrót do NPC po zakupie nie są zintegrowane.
 - Następne kroki: doprowadzić najnowszy Python Checks i Windows Build do sukcesu, sprawdzić zawartość ZIP artefaktu, kontynuować testy OCR na rzeczywistych screenshotach i dopiero potem projektować/integrować fail-closed flow zakupu.
+
+
+## Zapis postępu — 29.12.2026, polskie dane OCR
+- Wykryto brak jawnego dołączenia polskiego pakietu językowego Tesseract w Windows Build. Aplikacja używa `eng+pol` w OCR; sama instalacja Tesseract przez Chocolatey nie gwarantuje obecności `pol.traineddata`.
+- Workflow `.github/workflows/windows-build.yml` pobiera teraz oficjalny `pol.traineddata` z repozytorium `tesseract-ocr/tessdata_fast` do katalogu Tesseract przed budowaniem EXE. Ten katalog jest dołączany do paczki przez PyInstaller `--add-data`.
+- `check_ocr()` w GUI weryfikuje teraz obecność obu wymaganych języków `eng` i `pol` i nie pozwala rozpocząć skanowania, jeśli któregoś brakuje; wyświetla czytelny błąd zamiast czekać na wyjątek w trakcie OCR.
+- `market_capture.py` ma funkcję `missing_ocr_languages`; dodano `tests/test_market_capture.py` z czterema testami.
+- Zmiany zapisane na main w commitach: workflow `6fc0b6b...`, walidacja GUI `0afe36a...`, helper OCR `a80f049...`, testy `20d3157...`, użycie helpera `40e55a2...`.
+- Python Checks i Windows Build należy ponownie sprawdzić dla najnowszego main; poprzedni build run `52526107894` może zostać anulowany przez concurrency po nowych commitach. Nie udostępniać starszego artefaktu jako finalnego.
+- Nadal brak walidacji na rzeczywistych screenshotach Roblox. Automatyczny zakup pozostaje wyłączony/read-only.
