@@ -48,3 +48,12 @@ def missing_ocr_languages(installed, required=("eng", "pol")):
     """Return required Tesseract language packs that are not installed."""
     available = {str(language).strip() for language in installed}
     return tuple(language for language in required if language not in available)
+
+
+def tessdata_path_for_executable(executable):
+    """Return the adjacent tessdata directory for a portable Tesseract binary."""
+    from pathlib import Path
+    if not executable:
+        return None
+    candidate = Path(executable).expanduser().parent / "tessdata"
+    return str(candidate.resolve()) if candidate.is_dir() else None
