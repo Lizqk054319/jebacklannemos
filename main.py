@@ -726,5 +726,5 @@ def main():
     if sys.platform == 'win32':
         try: ctypes.windll.user32.SetProcessDPIAware()
         except Exception: pass
-    app=QApplication(sys.argv); w=App(); w.show(); sys.exit(app.exec())
+    app=QApplication(sys.argv); w=App(); w.show(); QTimer.singleShot(400, w.ensure_screen_consent); sys.exit(app.exec())
 if __name__=="__main__":main()
