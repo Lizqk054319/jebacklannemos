@@ -20,6 +20,7 @@ from market_enchants import CONFIRMED_ENCHANTS
 from market_history import history_query_matches, write_history_csv
 from market_config import create_settings_backup, validate_settings_backup
 from market_onboarding import choose_sample_cards, validate_tooltip_sample, build_market_profile, profile_matches_screen
+from market_npc import NPCInteractionPoint, map_picker_point, market_return_verified
 
 DATA=Path(os.environ.get("APPDATA",Path.home()/"AppData"/"Roaming"))/"KosaAutoMarket"
 DATA.mkdir(parents=True,exist_ok=True)
@@ -48,6 +49,52 @@ class Picker(QWidget):
         r=self.band.geometry().normalized(); self.close(); self.callback(ScreenRegion(self.offset[0]+r.x(),self.offset[1]+r.y(),r.width(),r.height()) if r.width()>80 and r.height()>80 else None)
     def keyPressEvent(self,e):
         if e.key()==Qt.Key_Escape:self.close(); self.callback(None)
+
+class ClickableScreenshot(QLabel):
+    def __init__(self, image, callback, parent=None):
+        super().__init__(parent)
+        self.callback = callback
+        self.source_size = image.size
+        scale = min(1100 / image.width, 700 / image.height, 1.0)
+        width = max(1, int(image.width * scale))
+        height = max(1, int(image.height * scale))
+        rgb = image.convert("RGB")
+        qimage = QImage(rgb.tobytes(), rgb.width, rgb.height, rgb.width * 3, QImage.Format_RGB888).copy()
+        self.setPixmap(QPixmap.fromImage(qimage).scaled(width, height, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self.setFixedSize(width, height)
+        self.setCursor(Qt.CrossCursor)
+        self.setToolTip("Kliknij środek NPC, aby zapisać punkt interakcji.")
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            point = map_picker_point(
+                event.position().x(), event.position().y(),
+                self.width(), self.height(), self.source_size[0], self.source_size[1],
+            )
+            if point is not None:
+                self.callback(point)
+
+
+class NpcPointPicker(QDialog):
+    def __init__(self, image, parent=None):
+        super().__init__(parent)
+        self.selected_point = None
+        self.setWindowTitle("Kalibracja punktu NPC")
+        self.setModal(True)
+        layout = QVBoxLayout(self)
+        note = QLabel("Na zrzucie ekranu kliknij środek NPC, który otwiera rynek. Wybierz punkt tylko wtedy, gdy postać stoi w zwykłym widoku świata, a NPC jest wyraźnie widoczny. Kalibracja jest przypisana do tej rozdzielczości i monitora.")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        layout.addWidget(ClickableScreenshot(image, self._select_point))
+        cancel = QPushButton("ANULUJ")
+        cancel.clicked.connect(self.reject)
+        layout.addWidget(cancel)
+        self.adjustSize()
+
+    def _select_point(self, point):
+        self.selected_point = point
+        self.accept()
+
 
 class Overlay(QWidget):
     def __init__(self,app):
@@ -256,6 +303,13 @@ class App(QMainWindow):
         privacy,pr=self.card(); pr.addWidget(QLabel("PRYWATNOŚĆ I KALIBRACJA"))
         privacy_note=QLabel("Zgoda na analizę pulpitu jest zapamiętywana lokalnie. Możesz ją cofnąć; przy następnym przechwyceniu aplikacja zapyta ponownie. Kalibrację siatki można usunąć, aby wykryć ją od nowa."); privacy_note.setWordWrap(True); privacy_note.setStyleSheet(f"color:{MUTED}"); pr.addWidget(privacy_note)
         row=QHBoxLayout(); revoke=QPushButton("COFNIJ ZGODĘ NA EKRAN"); revoke.clicked.connect(self.revoke_screen_consent); reset_grid=QPushButton("RESETUJ SIATKĘ RYNKU"); reset_grid.clicked.connect(self.reset_market_grid); row.addWidget(revoke); row.addWidget(reset_grid); pr.addLayout(row); v.addWidget(privacy)
+        npc,nl=self.card(); nl.addWidget(QLabel("AUTOMATYCZNY POWRÓT DO NPC"))
+        npc_note=QLabel("Jednorazowo wskaż NPC na zrzucie ekranu świata. Po każdym zweryfikowanym zakupie aplikacja może kliknąć ten punkt dokładnie raz, a następnie wymaga dwóch odczytów potwierdzających ponowne otwarcie rynku. Przy włączonym auto-buy nowy zakup jest możliwy dopiero po ręcznej weryfikacji inventory i potwierdzeniu powrotu. Nie porusza postacią ani kamerą. Jeśli ekran/monitor zmieni geometrię, kliknięcie zostanie zablokowane.")
+        npc_note.setWordWrap(True); npc_note.setStyleSheet(f"color:{MUTED}"); nl.addWidget(npc_note)
+        self.auto_npc_return=QCheckBox("PO ZWERYFIKOWANYM ZAKUPIE OTWÓRZ RYNEK PONOWNIE")
+        self.auto_npc_return.setChecked(False); self.auto_npc_return.toggled.connect(self._toggle_npc_return); nl.addWidget(self.auto_npc_return)
+        self.npc_point_status=QLabel("Punkt NPC: nieustawiony"); self.npc_point_status.setStyleSheet(f"color:{YELLOW};font-weight:700"); nl.addWidget(self.npc_point_status)
+        npcrow=QHBoxLayout(); choose_npc=QPushButton("WYBIERZ NPC ZE ZRZUTU"); choose_npc.clicked.connect(self.choose_npc_point); clear_npc=QPushButton("USUŃ PUNKT"); clear_npc.clicked.connect(self.clear_npc_point); npcrow.addWidget(choose_npc); npcrow.addWidget(clear_npc); nl.addLayout(npcrow); v.addWidget(npc)
         sv=QPushButton("ZAPISZ USTAWIENIA"); sv.clicked.connect(self.save_all); v.addWidget(sv,alignment=Qt.AlignLeft); v.addStretch(); self.tabs.addTab(p,"SETTINGS")
     def _toggle_auto_buy(self, enabled):
         self.confirm_slider.setEnabled(bool(enabled))
@@ -266,10 +320,25 @@ class App(QMainWindow):
             self.cfg["auto_buy_enabled"] = bool(enabled)
             self.save_all()
 
+    def _toggle_npc_return(self, enabled):
+        if enabled:
+            try:
+                NPCInteractionPoint.from_dict(self.cfg.get("npc_interaction_point"))
+            except Exception:
+                QMessageBox.warning(self, "Brak kalibracji NPC",
+                    "Najpierw wybierz poprawny punkt NPC ze zrzutu ekranu w zwykłym widoku świata.")
+                self.auto_npc_return.blockSignals(True)
+                self.auto_npc_return.setChecked(False)
+                self.auto_npc_return.blockSignals(False)
+                enabled = False
+        if hasattr(self, "cfg"):
+            self.cfg["auto_npc_return_enabled"] = bool(enabled)
+            self.save_all()
+
     def style_table(self,t):
         t.setAlternatingRowColors(True); t.setSelectionBehavior(QTableWidget.SelectRows); t.setEditTriggers(QTableWidget.NoEditTriggers); t.verticalHeader().hide(); t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     def restore(self):
-        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7))); self.delay.setValue(float(self.cfg.get("tooltip_delay",1.0))); self.auto_refresh_scan.setChecked(self.cfg.get("auto_refresh_after_scan",False)); self.auto_buy.setChecked(bool(self.cfg.get("auto_buy_enabled",False))); self.confirm_slider.setValue(int(self.cfg.get("confirm_delay_tenths",10)))
+        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7))); self.delay.setValue(float(self.cfg.get("tooltip_delay",1.0))); self.auto_refresh_scan.setChecked(self.cfg.get("auto_refresh_after_scan",False)); self.auto_buy.setChecked(bool(self.cfg.get("auto_buy_enabled",False))); self.confirm_slider.setValue(int(self.cfg.get("confirm_delay_tenths",10))); self.auto_npc_return.setChecked(bool(self.cfg.get("auto_npc_return_enabled",False))); self._refresh_npc_point_status()
     def log(self,msg): self.logbox.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {msg}")
     def check_ocr(self):
         try:
@@ -671,6 +740,51 @@ class App(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, "Weryfikacja ekwipunku", str(e))
 
+    def _refresh_npc_point_status(self):
+        try:
+            point = NPCInteractionPoint.from_dict(self.cfg.get("npc_interaction_point"))
+            self.npc_point_status.setText(f"Punkt NPC zapisany • {point.x}, {point.y} • {point.screen_width}×{point.screen_height}")
+            self.npc_point_status.setStyleSheet(f"color:{GREEN};font-weight:700")
+        except Exception:
+            self.npc_point_status.setText("Punkt NPC: nieustawiony")
+            self.npc_point_status.setStyleSheet(f"color:{YELLOW};font-weight:700")
+
+    def choose_npc_point(self):
+        if not self.ensure_screen_consent():
+            return
+        answer = QMessageBox.question(
+            self, "Przygotuj widok NPC",
+            "Przełącz się do Roblox, zamknij rynek i ekwipunek, a następnie ustaw kamerę tak, aby NPC otwierający rynek był wyraźnie widoczny. Po kliknięciu TAK aplikacja na chwilę ukryje swoje okna i zrobi zrzut do kalibracji.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+        )
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            image, origin = self._capture_game_desktop()
+            dialog = NpcPointPicker(image, self)
+            if dialog.exec() != QDialog.Accepted or dialog.selected_point is None:
+                return
+            x, y = dialog.selected_point
+            point = NPCInteractionPoint(x, y, image.width, image.height, origin[0], origin[1])
+            self.cfg["npc_interaction_point"] = point.as_dict()
+            self.save_all()
+            self._refresh_npc_point_status()
+            self.log(f"Zapisano punkt interakcji NPC: {x}, {y} ({image.width}×{image.height}).")
+            QMessageBox.information(self, "Punkt NPC zapisany",
+                "Punkt został zapisany. Przy powrocie aplikacja sprawdzi rozdzielczość i monitor, kliknie go maksymalnie raz i zweryfikuje rynek w dwóch klatkach.")
+        except Exception as error:
+            QMessageBox.warning(self, "Kalibracja NPC", str(error))
+
+    def clear_npc_point(self):
+        self.cfg.pop("npc_interaction_point", None)
+        self.auto_npc_return.blockSignals(True)
+        self.auto_npc_return.setChecked(False)
+        self.auto_npc_return.blockSignals(False)
+        self.cfg["auto_npc_return_enabled"] = False
+        self.save_all()
+        self._refresh_npc_point_status()
+        self.log("Usunięto kalibrację punktu NPC.")
+
     def export_diagnostic_report(self):
         if not self.ensure_screen_consent():
             return
@@ -708,10 +822,11 @@ class App(QMainWindow):
             txt=ocr_image(im); found=any(x in txt.casefold() for x in ["market","rynek","najnowsze","najtańsze","najdroższe","sort"]); self.log("Podgląd przechwycony. "+("OCR widzi tekst rynku." if found else "Nie potwierdzono tekstu rynku w OCR."))
         except Exception as e:QMessageBox.warning(self,"Podgląd",str(e))
     def save_all(self):
-        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"tooltip_delay":self.delay.value(),"auto_refresh_after_scan":self.auto_refresh_scan.isChecked(),"auto_buy_enabled":self.auto_buy.isChecked(),"confirm_delay_tenths":self.confirm_slider.value(),"rules":self.rules})
+        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"tooltip_delay":self.delay.value(),"auto_refresh_after_scan":self.auto_refresh_scan.isChecked(),"auto_buy_enabled":self.auto_buy.isChecked(),"auto_npc_return_enabled":self.auto_npc_return.isChecked(),"confirm_delay_tenths":self.confirm_slider.value(),"rules":self.rules})
         if self.grid:self.cfg["market_grid"]=self.grid.as_dict()
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
+        if hasattr(self,"npc_point_status"):self._refresh_npc_point_status()
     def _navigation_pair(self):
         # Hide both app windows so their purple/red UI cannot be mistaken for game controls.
         was_main_visible=self.isVisible()
@@ -808,7 +923,7 @@ class App(QMainWindow):
         if self.refresh_running: self.stop_page_refresh()
         if self.running: self.stop_scan()
 
-    def start_scan(self):
+    def start_scan(self, auto_buy_preapproved=False):
         if not getattr(self, "market_ready", False):
             QMessageBox.warning(self, "Wymagana diagnostyka", "Najpierw uruchom pełną diagnostykę rynku w zakładce Skaner rynku. Item Registry i START zostaną odblokowane dopiero po potwierdzeniu siatki i co najmniej trzech tooltipów.")
             self.tabs.setCurrentIndex(1)
@@ -866,7 +981,7 @@ class App(QMainWindow):
 
         if not self.rules:QMessageBox.warning(self,"Brak filtrów","Dodaj przynajmniej jeden filtr w zakładce Filtry."); self.tabs.setCurrentIndex(2); return
         if not self.check_ocr():return
-        if self.auto_buy.isChecked():
+        if self.auto_buy.isChecked() and not auto_buy_preapproved:
             answer=QMessageBox.warning(
                 self,"POTWIERDŹ AUTO-BUY NA TĘ SESJĘ",
                 "Automatyczny zakup jest włączony. W tej sesji program może kupić MAKSYMALNIE JEDNĄ ofertę po przejściu wszystkich kontroli OCR i kliknąć wyłącznie zielone POTWIERDŹ. Po próbie zakupowej skanowanie zatrzyma się. Po kliknięciu potwierdzenia musisz ręcznie otworzyć ekwipunek do weryfikacji. Jeśli nie chcesz kupować, anuluj i wyłącz AUTO-BUY w Settings.",
@@ -1057,6 +1172,24 @@ class App(QMainWindow):
         self.index+=1; self.overlay.refresh()
         if self.index<total:self.timer.start(100)
         else:self.scan_step()
+    def _read_purchase_tooltip(self, x, y, card):
+        """Return parsed tooltip evidence and real Tesseract confidence."""
+        try:
+            image = capture_tooltip_near(x, y)
+            text = ocr_image(image)
+            data = pytesseract.image_to_data(
+                image, lang="eng+pol", config="--psm 6",
+                output_type=pytesseract.Output.DICT,
+            )
+            scores = [float(value) for value in data.get("conf", []) if float(value) >= 0]
+            confidence = (sum(scores) / len(scores) / 100.0) if scores else 0.0
+            listing = parse_tooltip(text)
+            listing.name_color = card.title_color
+            return listing, confidence
+        except Exception as error:
+            self.log("Nie udało się odczytać tooltipa przed zakupem: " + str(error))
+            return None, 0.0
+
     def _attempt_auto_purchase(self, card, candidate_rules, slot_index):
         """Execute at most one explicitly enabled purchase through visible UI only."""
         if not self.auto_buy.isChecked() or not candidate_rules:
@@ -1067,19 +1200,10 @@ class App(QMainWindow):
         self.progress.setText("AUTO-BUY: weryfikuję tooltip i sprzedawcę…")
         pyautogui.moveTo(x, y, duration=.12)
         time.sleep(max(.6, float(self.delay.value())))
-        tooltip_image = capture_tooltip_near(x, y)
-        tooltip_text = ocr_image(tooltip_image)
-        try:
-            data = pytesseract.image_to_data(
-                tooltip_image, lang="eng+pol", config="--psm 6",
-                output_type=pytesseract.Output.DICT,
-            )
-            scores = [float(value) for value in data.get("conf", []) if float(value) >= 0]
-            confidence = (sum(scores) / len(scores) / 100.0) if scores else 0.0
-        except Exception:
-            confidence = 0.0
-        listing = parse_tooltip(tooltip_text)
-        listing.name_color = card.title_color
+        listing, confidence = self._read_purchase_tooltip(x, y, card)
+        if listing is None:
+            self.log(f"AUTO-BUY zablokowany dla {card.item}: tooltip nie został odczytany.")
+            return False
         if confidence < .85 or not listing.tooltip_verified or not listing.seller.strip():
             self.log(f"AUTO-BUY zablokowany dla {card.item}: tooltip/OCR ({confidence:.0%}) lub sprzedawca nie został potwierdzony.")
             return False
@@ -1091,8 +1215,50 @@ class App(QMainWindow):
             self.log(f"AUTO-BUY zablokowany dla {card.item}: tooltip nie spełnia pełnych filtrów.")
             return False
 
-        # The card click is permitted only after the tooltip has been verified.
-        self.log(f"AUTO-BUY: zweryfikowano {listing.item} • {listing.price:g} • sprzedawca {listing.seller}. Otwieram potwierdzenie.")
+        # Independent second tooltip read catches transient hover changes or
+        # a listing that moved while OCR was running.
+        time.sleep(0.18)
+        fresh_listing, fresh_confidence = self._read_purchase_tooltip(x, y, card)
+        if (
+            fresh_listing is None or fresh_confidence < .85
+            or not fresh_listing.tooltip_verified or not fresh_listing.seller.strip()
+            or not tooltip_matches_card(card.item, card.price, fresh_listing.item, fresh_listing.price)
+            or fresh_listing.item.casefold() != listing.item.casefold()
+            or fresh_listing.seller.strip().casefold() != listing.seller.strip().casefold()
+            or fresh_listing.price is None or listing.price is None
+            or abs(fresh_listing.price - listing.price) > max(1.0, listing.price * .01)
+        ):
+            self.log(f"AUTO-BUY zablokowany dla {card.item}: drugi odczyt tooltipa nie potwierdził identycznej oferty i sprzedawcy.")
+            return False
+        listing = fresh_listing
+        matching_rule = next((rule for rule in candidate_rules if matches_rule(listing, rule)), None)
+        if matching_rule is None:
+            self.log(f"AUTO-BUY zablokowany dla {card.item}: drugi tooltip nie spełnia pełnych filtrów.")
+            return False
+
+        # Revalidate that the same desktop origin still shows the market just
+        # before opening the listing. Never click a stale grid coordinate.
+        current_image, current_origin = self._capture_game_desktop()
+        if (
+            current_origin != self.card_origin
+            or not profile_matches_screen(self.cfg.get("market_profile"), current_image.width, current_image.height)
+            or not analyse_market_screen(current_image).market_detected
+            or grid_bounds_in_capture(
+                (self.grid.left, self.grid.top, self.grid.width, self.grid.height),
+                current_image.size, current_origin,
+            ) is None
+        ):
+            self.log("AUTO-BUY zablokowany: ekran rynku lub pozycja pulpitu zmieniły się przed kliknięciem oferty.")
+            self.stop_scan()
+            QMessageBox.warning(self, "Zakup zablokowany",
+                "Ekran rynku zmienił się przed kliknięciem oferty. Nie kliknięto przedmiotu ani przycisku zakupu.")
+            return True
+
+        # The card click is permitted only after two matching tooltip reads
+        # and a fresh full-screen market check.
+        self.log(f"AUTO-BUY: dwukrotnie zweryfikowano {listing.item} • {listing.price:g} • sprzedawca {listing.seller}. Otwieram potwierdzenie.")
+        self.overlay.hide()
+        QApplication.processEvents()
         pyautogui.click(x, y)
         time.sleep(max(.35, float(self.transition_delay.value())))
         first_image, first_offset = self._capture_game_desktop()
@@ -1171,13 +1337,22 @@ class App(QMainWindow):
                     self.log(f"ZAKUP POTWIERDZONY: {authorization.item} • {authorization.price:g} • {authorization.seller}.")
                     QMessageBox.information(self, "Zakup potwierdzony",
                         f"Przedmiot {authorization.item} został odczytany w dwóch kolejnych klatkach ekwipunku. Dodano go do rejestru zakupów.")
-                    resume = QMessageBox.question(
-                        self, "Wrócić do skanowania?",
-                        "Jeśli chcesz kontynuować, przełącz się do Roblox, ponownie otwórz rynek u NPC i wróć tutaj przez Alt+Tab. Po kliknięciu TAK aplikacja ponownie sprawdzi, czy rynek jest widoczny, oraz czy zapisany profil i siatka nadal pasują. Nie będzie samodzielnie klikać NPC ani zakładać jego pozycji.",
-                        QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
-                    )
-                    if resume == QMessageBox.Yes:
-                        QTimer.singleShot(250, self.start_scan)
+                    if self.auto_npc_return.isChecked():
+                        resume = QMessageBox.question(
+                            self, "Automatycznie otworzyć rynek ponownie?",
+                            "Zamknij ekwipunek w Robloxie i wróć do zwykłego widoku świata. Postać powinna nadal stać przy NPC, a kamera nie może być przesunięta względem kalibracji. Po TAK aplikacja ukryje swoje okna, kliknie zapisany punkt NPC dokładnie raz i sprawdzi rynek w dwóch kolejnych zrzutach. Jeśli rynek nie zostanie rozpoznany, nie ponowi kliknięcia.",
+                            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+                        )
+                        if resume == QMessageBox.Yes:
+                            QTimer.singleShot(250, self.return_to_market_after_purchase)
+                    else:
+                        resume = QMessageBox.question(
+                            self, "Wrócić do skanowania?",
+                            "Jeśli chcesz kontynuować, przełącz się do Roblox, ręcznie otwórz rynek u NPC i wróć tutaj przez Alt+Tab. Po kliknięciu TAK aplikacja ponownie sprawdzi rynek, rozdzielczość, zapisany profil i siatkę przed wznowieniem.",
+                            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+                        )
+                        if resume == QMessageBox.Yes:
+                            QTimer.singleShot(250, lambda: self.start_scan(auto_buy_preapproved=True))
                 else:
                     self.log("Zakup niezweryfikowany: " + verification.reason)
                     QMessageBox.warning(self, "Nie potwierdzono zakupu",
@@ -1187,6 +1362,70 @@ class App(QMainWindow):
                 QMessageBox.warning(self, "Weryfikacja zakupu", str(error) + "\n\nNie dodano wpisu do rejestru zakupów.")
         else:
             self.log("Weryfikacja zakupu odłożona przez użytkownika; wpis nie został dodany do rejestru.")
+        return True
+
+    def return_to_market_after_purchase(self):
+        """Click the calibrated NPC point once, then require two market-positive captures."""
+        try:
+            point = NPCInteractionPoint.from_dict(self.cfg.get("npc_interaction_point"))
+        except Exception as error:
+            QMessageBox.warning(self, "Powrót do NPC zablokowany", str(error) + "\n\nUstaw punkt NPC ponownie w Settings.")
+            return False
+
+        was_main_visible = self.isVisible()
+        was_overlay_visible = self.overlay.isVisible()
+        failure = None
+        try:
+            self.hide()
+            if was_overlay_visible:
+                self.overlay.hide()
+            QApplication.processEvents()
+            time.sleep(0.25)
+
+            world_image, world_origin = capture_desktop()
+            if analyse_market_screen(world_image).market_detected:
+                first_image, first_origin = world_image, world_origin
+                self.log("Rynek jest już otwarty — pomijam kliknięcie NPC.")
+            else:
+                target = point.global_position(world_image.size, world_origin)
+                if target is None:
+                    raise RuntimeError(
+                        "Rozdzielczość, rozmiar pulpitu lub pozycja monitora różni się od kalibracji NPC. "
+                        "Kliknięcie zostało zablokowane — ustaw punkt ponownie."
+                    )
+                pyautogui.click(target[0], target[1])
+                self.log(f"Powrót do NPC: wykonano pojedyncze kliknięcie kalibrowanego punktu {point.x}, {point.y}.")
+                time.sleep(max(0.8, float(self.transition_delay.value())))
+                first_image, first_origin = capture_desktop()
+
+            first_report = analyse_market_screen(first_image)
+            time.sleep(0.30)
+            second_image, second_origin = capture_desktop()
+            second_report = analyse_market_screen(second_image)
+            if not market_return_verified(
+                first_report.market_detected, second_report.market_detected,
+                first_image.size, second_image.size, first_origin, second_origin,
+            ):
+                failure = "Nie udało się potwierdzić rynku w dwóch kolejnych zrzutach. Wykonano najwyżej jedno kliknięcie; nie będzie ponowienia."
+            else:
+                self.log("Powrót do rynku potwierdzony w dwóch stabilnych zrzutach.")
+        except Exception as error:
+            failure = str(error)
+        finally:
+            if was_main_visible:
+                self.showNormal()
+                self.raise_()
+                self.activateWindow()
+            if was_overlay_visible:
+                self.overlay.refresh()
+                self.overlay.show()
+
+        if failure:
+            self.log("Automatyczny powrót do rynku przerwany: " + failure)
+            QMessageBox.warning(self, "Nie potwierdzono powrotu do NPC", failure)
+            return False
+
+        QTimer.singleShot(350, lambda: self.start_scan(auto_buy_preapproved=True))
         return True
 
     def process_listing(self,x,observation_key=None):
