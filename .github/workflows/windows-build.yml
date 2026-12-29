@@ -51,7 +51,7 @@ jobs:
           1. Extract the entire ZIP to a normal folder.
           2. Run KosaAutoMarket.exe.
           3. On the first launch, approve local screen capture when prompted. The choice is saved in settings.
-          4. Open the LIFESTEALPVP market in Roblox and run the full market diagnostic in the Scanner tab. It detects the market and 9×4 grid, then slowly hovers over up to four visible listings and validates tooltip name/price/seller data. At least three matching tooltips and one seller field are required before Item Registry and START are unlocked.
+          4. Open the LIFESTEALPVP market in Roblox before launching the app. After screen-capture consent, full market diagnostics start automatically; use the Scanner tab to retry if needed. It detects the market and 9×4 grid, then slowly hovers over up to four visible listings and validates tooltip name/price/seller data. At least three matching tooltips and one seller field are required before Item Registry and START are unlocked.
           5. If automatic grid detection cannot confidently identify the grid, use the manual calibration fallback in the Scanner tab. Check the preview before scanning.
           6. After a successful diagnostic, add item filters and press START. The scanner OCRs visible card names and prices without moving the cursor, and selectively hovers over matching listings for enchantment/repair details. Automatic buying is not implemented.
           The app processes screenshots locally. Overlay account fields are user-entered.
