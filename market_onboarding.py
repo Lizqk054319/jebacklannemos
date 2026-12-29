@@ -42,8 +42,8 @@ def choose_sample_cards(cards, limit: int = 4):
     for card in cards:
         item = str(getattr(card, "item", "") or "").strip()
         price = getattr(card, "price", None)
-        key = _norm(item)
-        if not item or price is None or price <= 0 or not key or key in seen:
+        key = (_norm(item), round(float(price), 2) if price is not None else None)
+        if not item or price is None or price <= 0 or not key[0] or key in seen:
             continue
         seen.add(key)
         selected.append(card)
