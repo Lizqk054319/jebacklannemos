@@ -4,7 +4,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 
 ## Current implementation
 
-- Dark purple multi-tab desktop UI.
+- Redesigned dark violet desktop command center: persistent left navigation, high-contrast status pill, START SCAN / STOP controls, live desktop preview, activity log and live KPI cards for detected offers, active filters, saved purchases and comparable price groups. The scanner, item registry/filters, account overlay, price history and OCR settings remain separate workspace sections.
 - Consent prompt before full-desktop capture; OCR is processed locally. The Windows build bundles Tesseract English and Polish (`eng` + `pol`) language data and points the portable OCR engine at its bundled `tessdata` directory. The app checks both language packs before scanning.
 - Conservative automatic market-screen diagnostic using multiple text anchors and exclusions for inventory/chest/selling views.
 - START now tries automatic full-screen 9×4 grid detection when no saved grid exists, then re-validates that the current desktop still shows the market and that the saved grid fits the current capture. Manual selection remains a fallback when automatic detection cannot decide.
@@ -41,7 +41,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 1. Start Roblox and open the LIFESTEALPVP market NPC screen.
 2. Start Kosa AutoMarket and approve screen capture when prompted. The desktop image is processed locally.
 3. Add at least one item filter.
-4. Click **START — AUTO WYKRYJ I SKANUJ RYNEK**. The app first tries to detect the market grid automatically and verifies that the live screen is still the market. If the detector cannot identify the grid, use **ZAZNACZ RĘCZNIE** in Skaner rynku as a fallback.
+4. Click **START SCAN** on the Overview screen. The app first tries to detect the market grid automatically and verifies that the live screen is still the market. If the detector cannot identify the grid, use **ZAZNACZ RĘCZNIE** in Skaner rynku as a fallback.
 5. For continuous monitoring, enable the checkbox that refreshes after each 9×4 scan; the app asks for confirmation, then repeats scan → green next-page → red previous-page. Stop if detected positions look wrong. Automatic buying is not implemented.
 
 ## Build and tests
