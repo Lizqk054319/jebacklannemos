@@ -11,6 +11,7 @@ from market_navigation import detect_navigation_buttons, detect_market_navigatio
 from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card,listing_seen_key
 from market_cards import read_visible_cards, page_signature, page_change_observed, page_return_observed
 from market_purchase import detect_purchase_dialog, purchase_dialogs_stable
+from market_purchase_flow import authorize_purchase
 from market_inventory import analyse_inventory_screen, analyse_inventory_stable
 from market_start import grid_bounds_in_capture
 from market_vision import diagnose_desktop, analyse_market_screen
@@ -237,10 +238,15 @@ class App(QMainWindow):
         self.restart_slider.valueChanged.connect(lambda value:(self.transition_delay.setValue(value/10),self.restart_value.setText(f"{value/10:.1f} s")))
         self.transition_delay.valueChanged.connect(lambda value:self.restart_slider.setValue(int(round(value*10))))
         timing_row("RESTART DELAY",self.restart_slider,self.restart_value)
-        self.confirm_slider=QSlider(Qt.Horizontal); self.confirm_slider.setRange(1,50); self.confirm_slider.setValue(10); self.confirm_slider.setEnabled(False); self.confirm_slider.setToolTip("Zablokowane: automatyczny zakup nie jest aktywny.")
-        self.confirm_value=QLabel("LOCKED"); self.confirm_value.setMinimumWidth(52); self.confirm_value.setStyleSheet(f"color:{YELLOW};font-weight:900")
+        self.confirm_slider=QSlider(Qt.Horizontal); self.confirm_slider.setRange(1,50); self.confirm_slider.setValue(10); self.confirm_slider.valueChanged.connect(lambda value:self.confirm_value.setText(f"{value/10:.1f} s")); self.confirm_slider.setEnabled(False); self.confirm_slider.setToolTip("Zablokowane: automatyczny zakup nie jest aktywny.")
+        self.confirm_value=QLabel("0.0 s"); self.confirm_value.setMinimumWidth(52); self.confirm_value.setStyleSheet(f"color:{YELLOW};font-weight:900")
         timing_row("CONFIRM DELAY",self.confirm_slider,self.confirm_value)
-        confirm_note=QLabel("Confirm Delay pozostaje zablokowany do czasu wdrożenia i walidacji bezpiecznego zakupu."); confirm_note.setWordWrap(True); confirm_note.setStyleSheet(f"color:{MUTED}"); tl.addWidget(confirm_note); v.addWidget(timing)
+        self.auto_buy=QCheckBox("WŁĄCZ AUTOMATYCZNY ZAKUP — tylko po pełnej weryfikacji tooltipa i dialogu")
+        self.auto_buy.setChecked(False)
+        self.auto_buy.setToolTip("Domyślnie wyłączone. Po włączeniu aplikacja może kliknąć ofertę i zielone Potwierdź zakup, ale tylko po przejściu wszystkich bramek bezpieczeństwa. Po jednej transakcji skanowanie zatrzymuje się.")
+        self.auto_buy.toggled.connect(self._toggle_auto_buy)
+        tl.addWidget(self.auto_buy)
+        confirm_note=QLabel("Zakup wymaga dokładnej zgodności nazwy i ceny, rozpoznanego sprzedawcy, spełnienia filtrów oraz dwóch stabilnych odczytów dialogu z zielonym przyciskiem po lewej. Po jednej próbie skaner zatrzymuje się; weryfikacja ekwipunku pozostaje osobnym krokiem."); confirm_note.setWordWrap(True); confirm_note.setStyleSheet(f"color:{MUTED}"); tl.addWidget(confirm_note); v.addWidget(timing)
         f,l=self.card(); l.addWidget(QLabel("OCR ENGINE")); self.tesspath=QLineEdit(); self.tesspath.setPlaceholderText("Zostaw puste, jeśli OCR jest dołączony"); l.addWidget(self.tesspath)
         row=QHBoxLayout(); ch=QPushButton("WSKAŻ TESSERACT.EXE"); ch.clicked.connect(self.choose_tess); test=QPushButton("TEST OCR"); test.clicked.connect(self.check_ocr); row.addWidget(ch); row.addWidget(test); l.addLayout(row); self.ocrlabel=QLabel(); l.addWidget(self.ocrlabel); v.addWidget(f)
         self.sound=QCheckBox("Sygnał przy znalezieniu okazji"); self.sound.setChecked(True); v.addWidget(self.sound)
@@ -251,10 +257,19 @@ class App(QMainWindow):
         privacy_note=QLabel("Zgoda na analizę pulpitu jest zapamiętywana lokalnie. Możesz ją cofnąć; przy następnym przechwyceniu aplikacja zapyta ponownie. Kalibrację siatki można usunąć, aby wykryć ją od nowa."); privacy_note.setWordWrap(True); privacy_note.setStyleSheet(f"color:{MUTED}"); pr.addWidget(privacy_note)
         row=QHBoxLayout(); revoke=QPushButton("COFNIJ ZGODĘ NA EKRAN"); revoke.clicked.connect(self.revoke_screen_consent); reset_grid=QPushButton("RESETUJ SIATKĘ RYNKU"); reset_grid.clicked.connect(self.reset_market_grid); row.addWidget(revoke); row.addWidget(reset_grid); pr.addLayout(row); v.addWidget(privacy)
         sv=QPushButton("ZAPISZ USTAWIENIA"); sv.clicked.connect(self.save_all); v.addWidget(sv,alignment=Qt.AlignLeft); v.addStretch(); self.tabs.addTab(p,"SETTINGS")
+    def _toggle_auto_buy(self, enabled):
+        self.confirm_slider.setEnabled(bool(enabled))
+        self.confirm_slider.setToolTip("Opóźnienie przed kliknięciem zielonego przycisku." if enabled else "Zablokowane, ponieważ automatyczny zakup jest wyłączony.")
+        self.confirm_value.setText(f"{self.confirm_slider.value()/10:.1f} s" if enabled else "LOCKED")
+        self.confirm_value.setStyleSheet(f"color:{GREEN if enabled else YELLOW};font-weight:900")
+        if hasattr(self, "cfg"):
+            self.cfg["auto_buy_enabled"] = bool(enabled)
+            self.save_all()
+
     def style_table(self,t):
         t.setAlternatingRowColors(True); t.setSelectionBehavior(QTableWidget.SelectRows); t.setEditTriggers(QTableWidget.NoEditTriggers); t.verticalHeader().hide(); t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     def restore(self):
-        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7))); self.delay.setValue(float(self.cfg.get("tooltip_delay",1.0))); self.auto_refresh_scan.setChecked(self.cfg.get("auto_refresh_after_scan",False))
+        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7))); self.delay.setValue(float(self.cfg.get("tooltip_delay",1.0))); self.auto_refresh_scan.setChecked(self.cfg.get("auto_refresh_after_scan",False)); self.auto_buy.setChecked(bool(self.cfg.get("auto_buy_enabled",False))); self.confirm_slider.setValue(int(self.cfg.get("confirm_delay_tenths",10)))
     def log(self,msg): self.logbox.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {msg}")
     def check_ocr(self):
         try:
@@ -693,7 +708,7 @@ class App(QMainWindow):
             txt=ocr_image(im); found=any(x in txt.casefold() for x in ["market","rynek","najnowsze","najtańsze","najdroższe","sort"]); self.log("Podgląd przechwycony. "+("OCR widzi tekst rynku." if found else "Nie potwierdzono tekstu rynku w OCR."))
         except Exception as e:QMessageBox.warning(self,"Podgląd",str(e))
     def save_all(self):
-        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"tooltip_delay":self.delay.value(),"auto_refresh_after_scan":self.auto_refresh_scan.isChecked(),"rules":self.rules})
+        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"tooltip_delay":self.delay.value(),"auto_refresh_after_scan":self.auto_refresh_scan.isChecked(),"auto_buy_enabled":self.auto_buy.isChecked(),"confirm_delay_tenths":self.confirm_slider.value(),"rules":self.rules})
         if self.grid:self.cfg["market_grid"]=self.grid.as_dict()
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
@@ -1020,6 +1035,9 @@ class App(QMainWindow):
                     else:
                         self.log(f"Karta {i+1}: tooltip nie pasuje do nazwy/ceny karty albo jest nieczytelny — zapisano tylko nazwę i cenę karty; filtry szczegółowe nie przejdą.")
                 self.process_listing(listing, observation_key=(page_signature(self.card_results), i))
+                if self.auto_buy.isChecked() and candidates:
+                    if self._attempt_auto_purchase(card, candidates, i):
+                        return
             elif i==0 or (i+1)%9==0:
                 self.log(f"Karta {i+1}: OCR nie odczytał jednocześnie nazwy i ceny; bez hovera pominięto.")
         except Exception as e:
@@ -1031,6 +1049,78 @@ class App(QMainWindow):
         self.index+=1; self.overlay.refresh()
         if self.index<total:self.timer.start(100)
         else:self.scan_step()
+    def _attempt_auto_purchase(self, card, candidate_rules, slot_index):
+        """Execute at most one explicitly enabled purchase through visible UI only."""
+        if not self.auto_buy.isChecked() or not candidate_rules:
+            return False
+        cols = self.cols.value()
+        x = self.grid.left + int((slot_index % cols + .5) * self.grid.width / cols)
+        y = self.grid.top + int((slot_index // cols + .5) * self.grid.height / self.rows.value())
+        self.progress.setText("AUTO-BUY: weryfikuję tooltip i sprzedawcę…")
+        pyautogui.moveTo(x, y, duration=.12)
+        time.sleep(max(.6, float(self.delay.value())))
+        tooltip_image = capture_tooltip_near(x, y)
+        tooltip_text = ocr_image(tooltip_image)
+        try:
+            data = pytesseract.image_to_data(
+                tooltip_image, lang="eng+pol", config="--psm 6",
+                output_type=pytesseract.Output.DICT,
+            )
+            scores = [float(value) for value in data.get("conf", []) if float(value) >= 0]
+            confidence = (sum(scores) / len(scores) / 100.0) if scores else 0.0
+        except Exception:
+            confidence = 0.0
+        listing = parse_tooltip(tooltip_text)
+        listing.name_color = card.title_color
+        if confidence < .85 or not listing.tooltip_verified or not listing.seller.strip():
+            self.log(f"AUTO-BUY zablokowany dla {card.item}: tooltip/OCR ({confidence:.0%}) lub sprzedawca nie został potwierdzony.")
+            return False
+        if not tooltip_matches_card(card.item, card.price, listing.item, listing.price):
+            self.log(f"AUTO-BUY zablokowany dla {card.item}: nazwa/cena tooltipa nie zgadza się z kartą.")
+            return False
+        matching_rule = next((rule for rule in candidate_rules if matches_rule(listing, rule)), None)
+        if matching_rule is None:
+            self.log(f"AUTO-BUY zablokowany dla {card.item}: tooltip nie spełnia pełnych filtrów.")
+            return False
+
+        # The card click is permitted only after the tooltip has been verified.
+        self.log(f"AUTO-BUY: zweryfikowano {listing.item} • {listing.price:g} • sprzedawca {listing.seller}. Otwieram potwierdzenie.")
+        pyautogui.click(x, y)
+        time.sleep(max(.35, float(self.transition_delay.value())))
+        first_image, first_offset = self._capture_game_desktop()
+        first_dialog = detect_purchase_dialog(first_image)
+        time.sleep(.25)
+        second_image, second_offset = self._capture_game_desktop()
+        second_dialog = detect_purchase_dialog(second_image) if (
+            first_offset == second_offset and first_image.size == second_image.size
+        ) else None
+        authorization = authorize_purchase(
+            listing, matching_rule, first_dialog, second_dialog,
+            auto_buy_enabled=self.auto_buy.isChecked(),
+            expected_item=card.item, expected_price=card.price,
+        )
+        if not authorization.allowed:
+            self.log("AUTO-BUY FAIL-CLOSED: " + authorization.reason)
+            self.stop_scan()
+            QMessageBox.warning(self, "Zakup zablokowany",
+                authorization.reason + "\n\nNie kliknięto przycisku potwierdzenia. Skanowanie zatrzymano.")
+            return True
+
+        # One transaction per START session: never chain purchases without a
+        # fresh user review. The green control is clicked only after all gates pass.
+        time.sleep(self.confirm_slider.value() / 10.0)
+        pyautogui.click(
+            authorization and second_dialog.confirm.center[0] + second_offset[0],
+            second_dialog.confirm.center[1] + second_offset[1],
+        )
+        self.log(f"Kliknięto zielone POTWIERDŹ dla {authorization.item} za {authorization.price:g}; wymagana jest osobna weryfikacja ekwipunku.")
+        self.stop_scan()
+        QMessageBox.information(
+            self, "Wysłano potwierdzenie zakupu",
+            f"Kliknięto zielone POTWIERDŹ dla: {authorization.item}\nCena: {authorization.price:g}\nSprzedawca: {authorization.seller}\n\nSkanowanie zatrzymano po jednej transakcji. Otwórz ekwipunek w Robloxie i użyj diagnostyki „TESTUJ WERYFIKACJĘ ITEMU W EKWIPUNKU”. Dopiero dwa zgodne odczyty potwierdzą, że przedmiot jest na koncie.",
+        )
+        return True
+
     def process_listing(self,x,observation_key=None):
         key=listing_seen_key(x,observation_key)
         if key in self.seen:return
