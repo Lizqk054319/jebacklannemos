@@ -246,3 +246,12 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Test rozszerzono o przypadek, w którym OCR szczegółów różni się między odczytami tego samego slotu.
 - Commity: `7fdfb5d` (stabilizacja klucza), `2584f08` (test).
 - Ostatni kod do ponownego sprawdzenia workflowami: `2584f0877674b79457eaec4b0c37be15447e9e39`.
+
+
+## Zapis postępu — 29.12.2026, rozszerzenie filtrów
+- Dodano jawny tryb enchantów dla każdego filtra: Dowolne, Bez enchantów, Wymagane wybrane.
+- Tryb „Bez enchantów” wymaga czytelnego tooltipa i odrzuca itemy z jakimkolwiek rozpoznanym enchantem. Tryb „Wymagane wybrane” odrzuca pustą listę wymagań oraz brak dowolnego wskazanego enchantu; nieznany tryb również odrzuca ofertę.
+- Stare konfiguracje zachowują zgodność: istniejąca niepusta lista enchantów jest interpretowana jako wymagane, pusta jako dowolne.
+- Karty z trybem „Bez enchantów” lub „Wymagane wybrane” trafiają do selektywnego hovera tooltipa; sam OCR karty nie może udowodnić braku enchantów.
+- W tej samej aktualizacji naprawiono filtr liczby napraw równej zero: wartości 0 są teraz odróżniane od braku warunku.
+- Walidacja CI: 70 testów przeszło przed zmianą trybów enchantów; nowy zestaw testów obejmuje oba tryby, pustą listę wymagań i nieznaną wartość. Kolejny run CI musi potwierdzić najnowszy commit.
