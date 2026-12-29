@@ -134,7 +134,7 @@ def tooltip_matches_card(card_item: str, card_price: float, tooltip_item: str,
 
 
 def matches_rule(listing: Listing, rule: dict) -> bool:
-    if not listing.item or listing.price is None:
+    if not rule.get("enabled", True) or not listing.item or listing.price is None:
         return False
     if rule.get("item") and rule["item"].casefold() not in listing.item.casefold():
         return False
