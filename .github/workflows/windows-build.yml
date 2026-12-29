@@ -35,14 +35,14 @@ jobs:
           python -m pip install -r requirements.txt pyinstaller
       - name: Validate source and unit tests before packaging
         run: |
-          python -m py_compile main.py market_core.py market_capture.py market_vision.py market_enchants.py market_navigation.py market_grid.py market_cards.py market_purchase.py market_inventory.py market_start.py market_history.py market_config.py
+          python -m py_compile main.py market_core.py market_capture.py market_vision.py market_enchants.py market_navigation.py market_grid.py market_cards.py market_purchase.py market_inventory.py market_start.py market_history.py market_config.py market_onboarding.py
           python -m unittest discover -s tests -v
       - name: Build Windows executable with bundled OCR
         shell: pwsh
         run: |
           $tess = "C:\Program Files\Tesseract-OCR"
           if (!(Test-Path "$tess\tesseract.exe")) { throw "Tesseract installation not found at $tess" }
-          python -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract --collect-all pyautogui --hidden-import market_grid --hidden-import market_cards --hidden-import market_purchase --hidden-import market_inventory --hidden-import market_start --hidden-import market_history --hidden-import market_config --add-data "$tess;Tesseract-OCR" main.py
+          python -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract --collect-all pyautogui --hidden-import market_grid --hidden-import market_cards --hidden-import market_purchase --hidden-import market_inventory --hidden-import market_start --hidden-import market_history --hidden-import market_config --hidden-import market_onboarding --add-data "$tess;Tesseract-OCR" main.py
       - name: Include quick-start instructions
         shell: pwsh
         run: |
@@ -51,9 +51,9 @@ jobs:
           1. Extract the entire ZIP to a normal folder.
           2. Run KosaAutoMarket.exe.
           3. On the first launch, approve local screen capture when prompted. The choice is saved in settings.
-          4. Open the LIFESTEALPVP market in Roblox and press START SCAN on the Overview screen. The app checks the market and tries to detect the 9×4 grid automatically.
+          4. Open the LIFESTEALPVP market in Roblox and run the full market diagnostic in the Scanner tab. It detects the market and 9×4 grid, then slowly hovers over up to four visible listings and validates tooltip name/price/seller data. At least three matching tooltips and one seller field are required before Item Registry and START are unlocked.
           5. If automatic grid detection cannot confidently identify the grid, use the manual calibration fallback in the Scanner tab. Check the preview before scanning.
-          6. The scanner OCRs visible card names and prices without moving the cursor, and only hovers over a basic filter match when enchantment or repair details are required. Verify OCR on the actual game UI. Automatic buying is not implemented.
+          6. After a successful diagnostic, add item filters and press START. The scanner OCRs visible card names and prices without moving the cursor, and selectively hovers over matching listings for enchantment/repair details. Automatic buying is not implemented.
           The app processes screenshots locally. Overlay account fields are user-entered.
           "@ | Set-Content dist\KosaAutoMarket\START-HERE.txt
       - name: Upload Windows build
