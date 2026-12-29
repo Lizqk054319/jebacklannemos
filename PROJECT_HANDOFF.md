@@ -323,3 +323,6 @@ Praca może być wykonywana tylko w aktywnej turze z dostępnymi narzędziami. N
 
 ## Najnowszy zapis rozmowy
 Pełny handoff sesji 29.12.2026 (scalenie PR #6, redesign GUI, żądanie użytkownika, ograniczenia i następne zadania): `SESSION_HANDOFF_2026-12-29.md`.
+
+## Najnowszy stan — UX 29.12.2026
+Branch `feature/market-workflow-ux-hardening` zawiera kolejne zmiany GUI: wyszukiwanie reguł i edycja po dwukliku, anulowanie formularza, poprawione duplikowanie reguł, wyszukiwarkę historii, eksport CSV, czyszczenie historii z potwierdzeniem, pełniejszą analizę wieku próbek, zarządzanie ręcznym rejestrem zakupów oraz przeciągany overlay z zapamiętywaniem pozycji. Szczegóły i ograniczenia są w `SESSION_HANDOFF_2026-12-29.md`. Czeka na CI; nie scalać przed sukcesem Python Checks i Windows Build. Nadal nie ma realnej walidacji na screenshotach Roblox ani automatycznego zakupu.
