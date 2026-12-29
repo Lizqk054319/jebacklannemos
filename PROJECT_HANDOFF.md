@@ -169,3 +169,14 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Rozpoczęto etap analizy świeżości cen: Listing przechowuje znacznik czasu obserwacji, a podsumowanie porównywalnych ofert raportuje najnowszą i najstarszą próbkę. Starsze rekordy bez daty nie dostają wymyślonych timestampów.
 - Dodano testy świeżości oraz rozszerzono tabelę analizy cen o datę najnowszej próbki.
 - Ta zmiana jest na gałęzi work/price-freshness; wymaga CI przed scaleniem.
+
+
+## Zapis postępu — 29.12.2026, automatyczny start skanera
+- PR #3 „Track freshness of comparable market prices” został scalony do main jako squash commit `2126ef73523eeef7b0653027dfcc7c7f52fb1783`.
+- W PR #3 dodano `Listing.observed_at`, świeżość próbek (najnowsza/najstarsza) w `price_summary`, kolumnę „NAJNOWSZA PRÓBKA” w tabeli cen i testy dla starych rekordów bez daty.
+- Python Checks dla head PR #3 `f2d156b1521472cfa45d58f4c7024b3b907843c4` zakończył się sukcesem (run `52523486894`). Po scaleniu uruchomiły się nowe runy na main: Python Checks `52524480797` oraz Windows Build `52524480733`; w chwili zapisu były w trakcie.
+- W gałęzi `feature/automatic-market-start-validation` zmieniono START: jeśli nie ma zapisanej siatki, aplikacja najpierw próbuje automatycznie wykryć rynek i siatkę 9×4. Ręczne zaznaczenie pozostaje wyłącznie awaryjnym fallbackiem.
+- Przed każdym skanem aplikacja ponownie sprawdza OCR rynku na aktualnym pulpicie i czy zapisany prostokąt siatki mieści się w bieżącym przechwyceniu. Jeśli widok nie jest rozpoznany jako rynek albo siatka jest poza ekranem, skanowanie jest blokowane.
+- Zmieniono etykietę przycisku na „START — AUTO WYKRYJ I SKANUJ RYNEK”; zaktualizowano README i instrukcję pierwszego uruchomienia.
+- To nadal wymaga walidacji na rzeczywistym screenie gry: automatyczna detekcja granic 9×4 ma obecnie testy syntetyczne. Automatyczny zakup nadal nie istnieje i nie może być oznaczany jako gotowy.
+- Następny krok: uruchomić Python Checks dla gałęzi feature, przejrzeć wynik, następnie PR do main. Po scaleniu sprawdzić Python Checks i Windows Build oraz artifact. Potem kontynuować walidację OCR kart/tooltipów i dopiero później bezpieczny flow zakupu.
