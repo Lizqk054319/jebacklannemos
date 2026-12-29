@@ -284,6 +284,7 @@ class App(QMainWindow):
         p,_=QFileDialog.getOpenFileName(self,"Wybierz tesseract.exe","","Program (*.exe)")
         if p:self.tesspath.setText(p); self.check_ocr()
     def export_settings_backup(self):
+        self.save_all()
         path,_=QFileDialog.getSaveFileName(self,"Eksport ustawień","KosaAutoMarket-settings.json","JSON (*.json)")
         if not path:return
         if not path.lower().endswith(".json"):path += ".json"
