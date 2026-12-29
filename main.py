@@ -1239,7 +1239,15 @@ class App(QMainWindow):
         # Revalidate that the same desktop origin still shows the market just
         # before opening the listing. Never click a stale grid coordinate.
         current_image, current_origin = self._capture_game_desktop()
-        if current_origin != self.card_origin or not analyse_market_screen(current_image).market_detected:
+        if (
+            current_origin != self.card_origin
+            or not profile_matches_screen(self.cfg.get("market_profile"), current_image.width, current_image.height)
+            or not analyse_market_screen(current_image).market_detected
+            or grid_bounds_in_capture(
+                (self.grid.left, self.grid.top, self.grid.width, self.grid.height),
+                current_image.size, current_origin,
+            ) is None
+        ):
             self.log("AUTO-BUY zablokowany: ekran rynku lub pozycja pulpitu zmieniły się przed kliknięciem oferty.")
             self.stop_scan()
             QMessageBox.warning(self, "Zakup zablokowany",
