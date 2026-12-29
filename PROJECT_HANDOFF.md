@@ -330,3 +330,5 @@ Branch `feature/market-workflow-ux-hardening` zawiera kolejne zmiany GUI: wyszuk
 PR #8 dodatkowo dodaje `market_history.py` oraz testy CSV/search; oba workflow mają uwzględniać nowy moduł, a quick-start builda wskazuje START SCAN na Overview. Szczegóły w `SESSION_HANDOFF_2026-12-29.md`.
 
 Settings w branch `feature/market-workflow-ux-hardening` mają też wersjonowany backup JSON z walidacją, świadome wykluczenie danych konta/zgody/ścieżki OCR/koordynatów monitora oraz przyciski cofnięcia zgody i resetu kalibracji. Testy: `tests/test_market_config.py`. Szczegóły w `SESSION_HANDOFF_2026-12-29.md`.
+
+`build_exe.bat` również zaktualizowany: lokalny build wymaga ENG+POL Tesseract, uruchamia py_compile i wszystkie testy przed PyInstaller, dołącza Tesseract oraz START-HERE. Nie budować EXE, gdy testy nie przejdą.
