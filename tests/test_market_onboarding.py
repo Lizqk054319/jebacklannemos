@@ -28,7 +28,9 @@ class OnboardingTests(unittest.TestCase):
         )
         self.assertTrue(sample.verified)
         self.assertTrue(sample.seller_detected)
+        self.assertEqual(sample.seller, "Steve")
         self.assertTrue(sample.repairs_detected)
+        self.assertEqual(sample.repairs, 2)
         self.assertAlmostEqual(sample.confidence, 0.91)
 
     def test_mismatched_tooltip_is_rejected(self):
