@@ -51,6 +51,7 @@ class Listing:
     raw_text: str = ""
     name_color: str = "unknown"
     observed_at: str = ""
+    unknown_details: list[str] = field(default_factory=list)
 
 
 def parse_tooltip(text: str) -> Listing:
@@ -83,6 +84,9 @@ def parse_tooltip(text: str) -> Listing:
             result.stats.append(line)
         elif re.search(r"(?i)^(sharpness|mending|unbreaking|efficiency|fortune|protection|fire protection|projectile protection|blast protection|thorns|feather falling|looting|sweeping edge|power|punch|flame|infinity|silk touch|aqua affinity|respiration|depth strider|soul speed|swift sneak|knockback|fire aspect|bane of arthropods|smite|curse of)", line):
             result.enchants.append(line)
+        else:
+            # Unknown tooltip text must not be silently treated as "no enchants".
+            result.unknown_details.append(line)
     return result
 
 
@@ -153,7 +157,7 @@ def matches_rule(listing: Listing, rule: dict) -> bool:
     wanted = [normalize_enchant(x) for x in rule.get("enchants", [])]
     actual = [normalize_enchant(x) for x in listing.enchants]
     enchant_mode = rule.get("enchant_mode", "required" if wanted else "any")
-    if enchant_mode == "none" and actual:
+    if enchant_mode == "none" and (actual or listing.unknown_details):
         return False
     if enchant_mode == "required" and (not wanted or any(x not in actual for x in wanted)):
         return False
