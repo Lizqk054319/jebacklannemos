@@ -43,7 +43,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 2. Start Kosa AutoMarket and approve screen capture when prompted. The desktop image is processed locally.
 3. Add at least one item filter.
 4. Click **START SCAN** on the Overview screen. The app first tries to detect the market grid automatically and verifies that the live screen is still the market. If the detector cannot identify the grid, use **ZAZNACZ RĘCZNIE** in Skaner rynku as a fallback.
-5. For continuous monitoring, enable the checkbox that refreshes after each 9×4 scan; the app asks for confirmation, then repeats scan → green next-page → red previous-page. Stop if detected positions look wrong. Automatic buying is not implemented.
+5. For continuous monitoring, enable the checkbox that refreshes after each 9×4 scan; the app asks for confirmation, then repeats scan → green next-page → red previous-page. Stop if detected positions look wrong. Optional auto-buy is wired behind an explicit opt-in and requires a separate confirmation at every START. It verifies the tooltip (including seller and price), matching filter, and two stable confirmation-dialog captures, then a fresh final capture after Confirm Delay immediately before clicking the green confirmation control. It performs at most one purchase per START session, then asks the user to open the Roblox inventory and verifies the exact item in two captures before recording the purchase. NPC return automation is not implemented.
 
 ## Build and tests
 
