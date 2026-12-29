@@ -57,3 +57,11 @@ Automatyczny zakup ma pozostać wyłączony, dopóki dialog nie jest stabilnie r
 
 ## Ciągłość pracy
 Nie ma procesu pracującego samodzielnie po zakończeniu tury. Kontynuacja wymaga aktywnej rozmowy i narzędzi; nie obiecywać pracy w tle.
+
+## Dodatkowy zapis prac — 29.12.2026 (workflow UX)
+Po scaleniu PR #7 rozpoczęto branch `feature/market-workflow-ux-hardening`.
+- Historia ofert: dodano wyszukiwarkę działającą na historii i grupach cen, eksport pełnej historii do CSV (UTF-8 BOM, poprawne kolumny), potwierdzane czyszczenie historii oraz kolumnę najstarszej próbki obok najnowszej.
+- Rejestr zakupów: wyraźnie oznaczono go jako ręczny, dodano usuwanie zaznaczonego wpisu i potwierdzane czyszczenie rejestru.
+- Overlay: można go przeciągać; pozycja jest zapisywana w settings i przywracana po ponownym uruchomieniu. Usunięto wymuszanie pozycji przy każdym pokazaniu panelu.
+- Item Registry: dodano wyszukiwarkę, edycję po dwukliku i czyszczenie/anulowanie formularza. Naprawiono duplikowanie reguły — kopia zachowuje rzeczywistą nazwę przedmiotu zamiast dodawać sufiks, który uniemożliwiałby dopasowanie.
+- To zmiany źródłowe w trakcie walidacji. Nie są jeszcze scalone ani wydane; nie udostępniać buildów tej gałęzi jako finalnego EXE.
