@@ -35,14 +35,14 @@ jobs:
           python -m pip install -r requirements.txt pyinstaller
       - name: Validate source and unit tests before packaging
         run: |
-          python -m py_compile main.py market_core.py market_capture.py market_vision.py market_enchants.py market_navigation.py market_grid.py market_cards.py market_purchase.py market_inventory.py market_start.py market_history.py
+          python -m py_compile main.py market_core.py market_capture.py market_vision.py market_enchants.py market_navigation.py market_grid.py market_cards.py market_purchase.py market_inventory.py market_start.py market_history.py market_config.py
           python -m unittest discover -s tests -v
       - name: Build Windows executable with bundled OCR
         shell: pwsh
         run: |
           $tess = "C:\Program Files\Tesseract-OCR"
           if (!(Test-Path "$tess\tesseract.exe")) { throw "Tesseract installation not found at $tess" }
-          python -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract --collect-all pyautogui --hidden-import market_grid --hidden-import market_cards --hidden-import market_purchase --hidden-import market_inventory --hidden-import market_start --hidden-import market_history --add-data "$tess;Tesseract-OCR" main.py
+          python -m PyInstaller --noconfirm --clean --windowed --name KosaAutoMarket --collect-all PySide6 --collect-all mss --collect-all pytesseract --collect-all pyautogui --hidden-import market_grid --hidden-import market_cards --hidden-import market_purchase --hidden-import market_inventory --hidden-import market_start --hidden-import market_history --hidden-import market_config --add-data "$tess;Tesseract-OCR" main.py
       - name: Include quick-start instructions
         shell: pwsh
         run: |
