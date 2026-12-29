@@ -42,7 +42,7 @@ Nie utożsamiać ich z nazwami z Anarchia.gg. Osobna, niepotwierdzona mapa tekst
 
 ## Aktualna architektura i pliki
 - `main.py`: aplikacja PySide6; dashboard, skaner, filtry, konto/overlay, historia/ceny, ustawienia, kalibracja, diagnostyka, timer skanowania i odświeżania.
-- `market_core.py`: Listing, parser tooltipów, ceny, matching reguł, klucze porównywalności i podsumowania mediany/min/max.
+- `market_core.py`: Listing, parser tooltipów, ceny, matching reguł, klucze porównywalności i podsumowania mediany/min/max wraz z datą najnowszej i najstarszej próbki.
 - `market_capture.py`: przechwytywanie ekranu/regionów i OCR.
 - `market_vision.py`: OCR całego pulpitu, anchor-y rynku i wykluczenia innych widoków.
 - `market_grid.py`: eksperymentalna, konserwatywna detekcja regularnej siatki 9×4 po potwierdzeniu rynku.
@@ -66,7 +66,7 @@ Nie utożsamiać ich z nazwami z Anarchia.gg. Osobna, niepotwierdzona mapa tekst
 - Tryb ciągły: skan 9×4, zielony przycisk, ponowna detekcja, czerwony przycisk, ponowienie cyklu. Przy niejednoznacznych kontrolkach zatrzymuje się.
 - Oddzielne odświeżanie zielony → czerwony.
 - Filtry dokładnej nazwy, ignorowania kolorowych/custom nazw (domyślnie), koloru nazwy.
-- Historia ofert i porównywalne grupy cen z medianą, minimum, maksimum i liczbą próbek; nazwa koloru jest częścią klucza.
+- Historia ofert i porównywalne grupy cen z medianą, minimum, maksimum, liczbą próbek i datą najnowszej próbki; nazwa koloru jest częścią klucza. Starsze wpisy bez daty nie otrzymują sztucznej daty.
 - Overlay z nickiem/saldem/bilansem wpisywanymi ręcznie; historia zakupów dopisywana ręcznie.
 - Parser cen odrzuca m.in. statystyki ataku jako ceny (test regresyjny).
 - Diagnostyka ekranu potwierdzenia zakupu jest fail-closed i read-only.
@@ -160,3 +160,12 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 4. Kontynuować automatyzację tylko w granicach widocznego UI, z fail-closed kontrolą i walidacją screenshotów rzeczywistej gry.
 5. Ukończyć automatyczny zakup dopiero po uzyskaniu i sprawdzeniu rzeczywistego ekranu oferty, dialogu potwierdzenia i ekwipunku; bez zgadywania współrzędnych.
 6. Zaktualizować GUI, dokumentację i komplet testów, następnie zbudować finalny EXE.
+
+
+## Zapis postępu — 29.12.2026, kontynuacja
+- PR #2 został scalony do `main` (merge commit `42f65f8f8177df9db36b1d3976e935bc2a057a22`).
+- Python Checks dla head PR #2: run `52522459203` — success.
+- Po scaleniu uruchomiły się nowe workflowy: Python checks run `52523211098` oraz Windows Build run `52523211125`; ich końcowy status należy sprawdzić przed uznaniem buildu za poprawny.
+- Rozpoczęto etap analizy świeżości cen: Listing przechowuje znacznik czasu obserwacji, a podsumowanie porównywalnych ofert raportuje najnowszą i najstarszą próbkę. Starsze rekordy bez daty nie dostają wymyślonych timestampów.
+- Dodano testy świeżości oraz rozszerzono tabelę analizy cen o datę najnowszej próbki.
+- Ta zmiana jest na gałęzi work/price-freshness; wymaga CI przed scaleniem.

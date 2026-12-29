@@ -86,6 +86,21 @@ Cena: 1.1k""")
         result = price_summary([normal, named])
         self.assertEqual(len(result), 2)
 
+    def test_price_summary_reports_sample_freshness_without_inventing_dates(self):
+        older = Listing(item="Sword", price=100, observed_at="2026-12-28 10:00:00")
+        newer = Listing(item="Sword", price=200, observed_at="2026-12-29 12:00:00")
+        undated = Listing(item="Sword", price=150)
+        values = next(iter(price_summary([older, newer, undated]).values()))
+        self.assertEqual(values["count"], 3)
+        self.assertEqual(values["median"], 150)
+        self.assertEqual(values["newest_sample"], "2026-12-29 12:00:00")
+        self.assertEqual(values["oldest_sample"], "2026-12-28 10:00:00")
+
+    def test_price_summary_leaves_freshness_blank_for_legacy_records(self):
+        values = next(iter(price_summary([Listing(item="Sword", price=100)]).values()))
+        self.assertEqual(values["newest_sample"], "")
+        self.assertEqual(values["oldest_sample"], "")
+
     def test_basic_card_filter_applies_exact_name_and_color_before_hover(self):
         rule = {"item": "Diamond Sword", "limit": 700, "exact_name": True,
                 "ignore_named": False, "name_color": "red"}
