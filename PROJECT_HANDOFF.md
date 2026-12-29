@@ -393,3 +393,9 @@ Eksport ustawień wywołuje `save_all()` przed utworzeniem backupu, aby obejmowa
 - Jeśli rynek jest już otwarty, pomija kliknięcie NPC i przechodzi do walidacji dwóch klatek. Po sukcesie wznowienie skanera ponownie waliduje rynek/profil/siatkę; potwierdzenie auto-buy z początku sesji jest przenoszone wyłącznie do tego wewnętrznego wznowienia.
 - To nie prowadzi postaci przez mapę ani nie obraca kamery; zakłada, że po zakupie postać nadal stoi przy NPC. Użytkownik musi wskazać prawidłowy punkt NPC ze screenshotu i zamknąć inventory przed kliknięciem. Live validation należy do użytkownika.
 - Dodano tests/test_market_npc.py (5 testów) i włączono moduł do Python Checks, Windows Build, PyInstaller hidden imports oraz build_exe.bat.
+
+
+### Dodatkowe utwardzenie auto-buy — 29.12.2026
+- Przed otwarciem oferty program wykonuje dwa niezależne odczyty tooltipa. Oba muszą potwierdzać tę samą nazwę, cenę (tolerancja 1%) i sprzedawcę; oba wymagają realnego OCR confidence co najmniej 85%, rozpoznanego tooltipa i przejścia reguły.
+- Bezpośrednio przed kliknięciem oferty program przechwytuje cały pulpit ponownie i wymaga tego samego desktop origin oraz rozpoznanego widoku rynku. Jeśli rynek/monitor się zmieni, skaner zatrzymuje się bez kliknięcia oferty.
+- Punkt NPC jest kalibrowany po potwierdzeniu przez użytkownika, że rynek i ekwipunek są zamknięte, a NPC widoczny w zwykłym widoku świata.
