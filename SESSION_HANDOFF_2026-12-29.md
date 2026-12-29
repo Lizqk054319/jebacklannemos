@@ -148,3 +148,8 @@ Ustalenia:
 - Implementacja powrotu: punkt NPC wybierany kliknięciem na zrzucie normalnego widoku świata; zapis wiąże punkt z rozdzielczością i origin monitora. Po weryfikacji inventory user zamyka inventory i zatwierdza powrót. App klika punkt tylko raz, następnie wymaga dwóch odczytów OCR potwierdzających rynek. Bez ruchu postaci/kamery, bez ponawiania kliknięcia przy niepowodzeniu. Checkbox domyślnie OFF.
 - Auto-buy pozostaje opt-in i OFF domyślnie. Wewnętrzny restart po pozytywnym powrocie nie pyta ponownie o zgodę na auto-buy, bo user zaakceptował ją na początku bieżącej sesji.
 - Użytkownik ma sam sprawdzić pełny cykl na żywej grze. Artifact z PR nie jest finalnym wydaniem; finalny EXE przekazać dopiero po zakończeniu implementacji i CI.
+
+
+### Dodatkowe utwardzenie auto-buy i kalibracji NPC — 29.12.2026
+- Dwa niezależne odczyty tooltipa przed kliknięciem oferty muszą zgodnie potwierdzić item, cenę i sprzedawcę; następnie aplikacja robi świeży pełnoekranowy odczyt i sprawdza widok rynku oraz pochodzenie pulpitu.
+- Kalibracja NPC wymaga potwierdzenia, że użytkownik zamknął rynek/ekwipunek i ma NPC widocznego w zwykłym widoku świata.
