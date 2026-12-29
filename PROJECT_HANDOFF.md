@@ -222,3 +222,12 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Dodano `tessdata_path_for_executable` do `market_capture.py`; przy teście OCR GUI ustawia `TESSDATA_PREFIX` na katalog `tessdata` obok używanego `tesseract.exe`, gdy taki katalog istnieje.
 - Rozszerzono `tests/test_market_capture.py` o testy odnajdywania katalogu danych (istniejący/brakujący/niepodany executable).
 - Workflow Windows instaluje i weryfikuje `eng` + `pol` przed budowaniem. Wymaga ponownego potwierdzenia CI dla najnowszego commita.
+
+## Zmiana priorytetowa — 29.12.2026, historia cen rynku
+- Zmieniono skaner tak, aby zapisywał do historii każdą czytelną kartę z rozpoznaną nazwą i ceną, a nie tylko oferty, które już pasowały do aktywnego filtra. Dzięki temu analiza mediany i rozrzutu może budować próbki z całego widocznego rynku.
+- Jeśli filtr wymaga enchantów lub liczby napraw, nadal wymagany jest tooltip zgodny z nazwą i ceną karty. Gdy tooltip jest nieczytelny lub niezgodny, zapisujemy wyłącznie podstawową obserwację nazwy/ceny; taka obserwacja nie może spełnić filtra szczegółowego.
+- Naprawiono również błąd, przez który wyłączony filtr mógł zostać uznany za dopasowany na etapie końcowej oceny szczegółowej.
+- Dodano test regresyjny wyłączonego filtra.
+- Commity: `404e407` (guard wyłączonego filtra), `8546ab9` (test), `d477d40` (pełniejsza historia ofert).
+- Wymagane: potwierdzić Python Checks i Windows Build dla aktualnego HEAD. Nie wysyłać artefaktu jako finalnego.
+- Priorytet dalszy: niezawodność odczytu ofert/tooltipów i bezpieczny przepływ zakupu; poboczne elementy GUI/overlay pozostawić na koniec.
