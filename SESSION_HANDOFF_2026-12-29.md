@@ -108,3 +108,12 @@ Po starcie aplikacji wyświetla się prośba o zgodę na przechwytywanie ekranu.
 
 ### Dodatkowe utwardzenie diagnostyki
 Po przeglądzie kodu wykryto, że wynik tooltipa mógł być oznaczony jako poprawny niezależnie od confidence OCR. Dodano próg 55% zarówno w walidacji próbki, jak i przy budowie profilu gotowości oraz testy regresyjne. Aktualne testy CI muszą zostać ponownie uruchomione dla nowego HEAD.
+
+
+### Kontynuacja 29.12.2026 — zabezpieczenia zakupu
+- PR #9 został scalony po sukcesie Python Checks i Windows Build. Merge commit: `c677b0b6458e1d4863e6e504a47e791ec096e567`.
+- Dodano `market_purchase_flow.py` — bramkę autoryzacji zakupu, która niczego nie klika. Wymaga jawnego włączenia auto-buy, zgodnej nazwy i ceny, zweryfikowanego tooltipa, sprzedawcy, przejścia filtrów oraz dwóch stabilnych odczytów dialogu zakupu (zielony po lewej, czerwony po prawej).
+- Dodano `tests/test_market_purchase_flow.py` i uwzględniono moduł w kompilacji/testach Python oraz Windows PyInstaller.
+- HEAD `7dffd1486d4b83ab01f38e33f90d068da3f67922`; Python Checks `52557513679` i Windows Build `52557513618` są uruchomione. Czekają na zakończenie.
+- Nie ma jeszcze automatycznego klikania oferty ani zielonego potwierdzenia. Weryfikacja ekwipunku istnieje jako osobny helper dwóch klatek, ale nie jest połączona z zakupem. Powrót do NPC również nie jest zaimplementowany.
+- Potrzebny jest prawdziwy zrzut diagnostyczny rynku Roblox do walidacji OCR i siatki.
