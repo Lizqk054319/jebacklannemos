@@ -72,3 +72,11 @@ Po scaleniu PR #7 rozpoczęto branch `feature/market-workflow-ux-hardening`.
 - Workflow Python Checks i Windows Build kompiluje teraz `market_history.py`; Windows PyInstaller otrzymał jawny hidden-import tego modułu.
 - Zaktualizowano quick-start Windows Build do aktualnego przycisku START SCAN / Overview.
 - Weryfikacja PR #8 trwa; nie scalać przed sukcesem obu workflow.
+
+### Backup ustawień i prywatność — 29.12.2026
+- Dodano `market_config.py` z wersjonowanym formatem kopii ustawień oraz walidacją reguł i zakresów opóźnień.
+- Dodano `tests/test_market_config.py`: round-trip backupu, wykluczenie danych konta/zgody/współrzędnych monitora, nieobsługiwanej wersji, pustych nazw, nieprawidłowego zakresu napraw i wartości NaN/poza zakresem.
+- GUI Settings: eksport/import JSON z potwierdzeniem zastąpienia filtrów. Backup celowo nie eksportuje nicku, salda, zgody na przechwytywanie ekranu, ścieżki Tesseract ani współrzędnych siatki monitora.
+- GUI Settings: przycisk cofnięcia zapisanej zgody na przechwytywanie pulpitu oraz resetu kalibracji rynku.
+- Oba workflow kompilują `market_config.py`; Windows PyInstaller ma jawny hidden-import.
+- PR #8 nadal wymaga świeżego, końcowego CI po ostatnich commitach; nie scalać przed success.
