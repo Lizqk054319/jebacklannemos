@@ -127,7 +127,11 @@ Cena: 1.1k""")
         page = (("diamond sword", 500), ("diamond sword", 500))
         first = listing_seen_key(listing, (page, 0))
         second = listing_seen_key(listing, (page, 1))
-        repeated_first = listing_seen_key(listing, (page, 0))
+        repeated_first = listing_seen_key(
+            Listing(item="Diamond Sword", price=500, seller="different OCR",
+                    enchants=["Sharpness I"], repairs=2),
+            (page, 0),
+        )
         self.assertNotEqual(first, second)
         self.assertEqual(first, repeated_first)
 
