@@ -153,3 +153,10 @@ Ustalenia:
 ### Dodatkowe utwardzenie auto-buy i kalibracji NPC — 29.12.2026
 - Dwa niezależne odczyty tooltipa przed kliknięciem oferty muszą zgodnie potwierdzić item, cenę i sprzedawcę; następnie aplikacja robi świeży pełnoekranowy odczyt i sprawdza widok rynku oraz pochodzenie pulpitu.
 - Kalibracja NPC wymaga potwierdzenia, że użytkownik zamknął rynek/ekwipunek i ma NPC widocznego w zwykłym widoku świata.
+
+
+## Purchase race guard — 29.12.2026
+- Before clicking a listing, the app now re-reads all visible cards from a fresh full-desktop capture and compares the exact original slot against the current slot.
+- The guard requires the same normalized full item name, price within one cent, and matching title color whenever the original color was known. Missing/ambiguous OCR or any mismatch stops the scan without clicking the listing or confirmation button.
+- This closes a stale-coordinate race where a listing could be bought by another player or the market page could change while tooltip OCR was running.
+- Added unit tests for same-slot success, changed item, changed price, changed title color, and unreadable cards. Live Roblox validation remains the user's task; auto-buy remains opt-in and OFF by default.
