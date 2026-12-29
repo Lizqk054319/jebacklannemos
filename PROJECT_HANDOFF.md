@@ -255,3 +255,15 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Karty z trybem „Bez enchantów” lub „Wymagane wybrane” trafiają do selektywnego hovera tooltipa; sam OCR karty nie może udowodnić braku enchantów.
 - W tej samej aktualizacji naprawiono filtr liczby napraw równej zero: wartości 0 są teraz odróżniane od braku warunku.
 - Walidacja CI: 70 testów przeszło przed zmianą trybów enchantów; nowy zestaw testów obejmuje oba tryby, pustą listę wymagań i nieznaną wartość. Kolejny run CI musi potwierdzić najnowszy commit.
+
+## Zapis postępu — 29.12.2026, tryby enchantów i walidacja CI
+- GUI filtrów ma teraz jawny wybór trybu enchantów: „Dowolne”, „Bez enchantów” oraz „Wymagane wybrane”. Ustawienie jest zapisywane razem z regułą i widoczne w tabeli filtrów.
+- Zachowano zgodność ze starszymi konfiguracjami: niepusta lista enchantów oznacza tryb wymaganych enchantów, a pusta lista oznacza dowolne.
+- Dla trybu „Bez enchantów” parser tooltipa zapisuje nierozpoznane linie jako `unknown_details`; warunek jest spełniony wyłącznie po zweryfikowanym tooltipie zawierającym nazwę i cenę oraz bez rozpoznanych i nierozpoznanych szczegółów. Nieczytelny tooltip nie może zostać uznany za brak enchantów.
+- Parser ignoruje tekst instrukcji zakupu („Kliknij, aby kupić” i odpowiedniki), aby nie traktować go jako nieznanego enchantu.
+- Dodano testy dla trzech trybów, pustych wymagań, nieznanych linii tooltipa, niezweryfikowanego tooltipa i instrukcji zakupu.
+- Python Checks: run `52532677035` — SUCCESS. Windows Build: run `52532677015` — SUCCESS dla commita `c34628a9ddeab6fe3a544d12cb1221a3268944b4`.
+- Artefakt kontrolny `KosaAutoMarket-Windows` istnieje (run `52532677015`, artifact ID `18148987715`, SHA-256 `5cbbe82a231099552ff954b6e19d58a127ef93f57c277cd479e23dc2a702e40b`). To build walidacyjny, NIE finalne wydanie dla użytkownika — nie udostępniać jako ukończonego programu.
+- Nadal brak walidacji na rzeczywistych screenshotach Roblox. Automatyczny zakup, potwierdzanie zielonej wełny, kontrola ekwipunku po zakupie i automatyczny powrót do NPC nie są ukończone. Nie oznaczać projektu jako gotowego.
+- Priorytet kontynuacji: najpierw rzeczywista walidacja OCR/siatki/kart/tooltipów oraz bezpieczny przepływ transakcji z weryfikacją wyniku; dopiero potem elementy poboczne GUI. Użytkownik wymaga wyłącznie kompletnego, przetestowanego finalnego EXE i nie chce wiadomości statusowych ani buildów pośrednich.
+- Ważne ograniczenie pracy: nie ma uruchomionego procesu działającego w tle po zakończeniu odpowiedzi. Każda kolejna porcja pracy wymaga aktywnej tury/narzędzi; nie wolno twierdzić, że projekt będzie sam kontynuowany po zakończeniu tury.
