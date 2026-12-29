@@ -68,6 +68,12 @@ Cena: 1.1k""")
         self.assertEqual(group["median"], 150)
         self.assertEqual(group["count"], 2)
 
+    def test_zero_repairs_is_a_real_filter_value(self):
+        listing = Listing(item="Diamond Sword", price=100, repairs=0)
+        self.assertTrue(matches_rule(listing, {"item": "Diamond Sword", "limit": 100, "min_repairs": 0, "max_repairs": 0}))
+        self.assertFalse(matches_rule(Listing(item="Diamond Sword", price=100, repairs=1), {"item": "Diamond Sword", "limit": 100, "max_repairs": 0}))
+        self.assertFalse(matches_rule(Listing(item="Diamond Sword", price=100, repairs=None), {"item": "Diamond Sword", "limit": 100, "min_repairs": 0}))
+
     def test_exact_name_and_custom_name_color_filters(self):
         listing = Listing(item="LifeSteal Pickaxe", price=500, name_color="red")
         base = {"item": "LifeSteal Pickaxe", "limit": 500, "ignore_named": False}
