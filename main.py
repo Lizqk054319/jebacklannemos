@@ -816,6 +816,7 @@ class App(QMainWindow):
         if self.grid:self.cfg["market_grid"]=self.grid.as_dict()
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
+        if hasattr(self,"npc_point_status"):self._refresh_npc_point_status()
     def _navigation_pair(self):
         # Hide both app windows so their purple/red UI cannot be mistaken for game controls.
         was_main_visible=self.isVisible()
@@ -1275,13 +1276,22 @@ class App(QMainWindow):
                     self.log(f"ZAKUP POTWIERDZONY: {authorization.item} • {authorization.price:g} • {authorization.seller}.")
                     QMessageBox.information(self, "Zakup potwierdzony",
                         f"Przedmiot {authorization.item} został odczytany w dwóch kolejnych klatkach ekwipunku. Dodano go do rejestru zakupów.")
-                    resume = QMessageBox.question(
-                        self, "Wrócić do skanowania?",
-                        "Jeśli chcesz kontynuować, przełącz się do Roblox, ponownie otwórz rynek u NPC i wróć tutaj przez Alt+Tab. Po kliknięciu TAK aplikacja ponownie sprawdzi, czy rynek jest widoczny, oraz czy zapisany profil i siatka nadal pasują. Nie będzie samodzielnie klikać NPC ani zakładać jego pozycji.",
-                        QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
-                    )
-                    if resume == QMessageBox.Yes:
-                        QTimer.singleShot(250, self.start_scan)
+                    if self.auto_npc_return.isChecked():
+                        resume = QMessageBox.question(
+                            self, "Automatycznie otworzyć rynek ponownie?",
+                            "Zamknij ekwipunek w Robloxie i wróć do zwykłego widoku świata. Postać powinna nadal stać przy NPC, a kamera nie może być przesunięta względem kalibracji. Po TAK aplikacja ukryje swoje okna, kliknie zapisany punkt NPC dokładnie raz i sprawdzi rynek w dwóch kolejnych zrzutach. Jeśli rynek nie zostanie rozpoznany, nie ponowi kliknięcia.",
+                            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+                        )
+                        if resume == QMessageBox.Yes:
+                            QTimer.singleShot(250, self.return_to_market_after_purchase)
+                    else:
+                        resume = QMessageBox.question(
+                            self, "Wrócić do skanowania?",
+                            "Jeśli chcesz kontynuować, przełącz się do Roblox, ręcznie otwórz rynek u NPC i wróć tutaj przez Alt+Tab. Po kliknięciu TAK aplikacja ponownie sprawdzi rynek, rozdzielczość, zapisany profil i siatkę przed wznowieniem.",
+                            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+                        )
+                        if resume == QMessageBox.Yes:
+                            QTimer.singleShot(250, lambda: self.start_scan(auto_buy_preapproved=True))
                 else:
                     self.log("Zakup niezweryfikowany: " + verification.reason)
                     QMessageBox.warning(self, "Nie potwierdzono zakupu",
@@ -1291,6 +1301,70 @@ class App(QMainWindow):
                 QMessageBox.warning(self, "Weryfikacja zakupu", str(error) + "\n\nNie dodano wpisu do rejestru zakupów.")
         else:
             self.log("Weryfikacja zakupu odłożona przez użytkownika; wpis nie został dodany do rejestru.")
+        return True
+
+    def return_to_market_after_purchase(self):
+        """Click the calibrated NPC point once, then require two market-positive captures."""
+        try:
+            point = NPCInteractionPoint.from_dict(self.cfg.get("npc_interaction_point"))
+        except Exception as error:
+            QMessageBox.warning(self, "Powrót do NPC zablokowany", str(error) + "\n\nUstaw punkt NPC ponownie w Settings.")
+            return False
+
+        was_main_visible = self.isVisible()
+        was_overlay_visible = self.overlay.isVisible()
+        failure = None
+        try:
+            self.hide()
+            if was_overlay_visible:
+                self.overlay.hide()
+            QApplication.processEvents()
+            time.sleep(0.25)
+
+            world_image, world_origin = capture_desktop()
+            if analyse_market_screen(world_image).market_detected:
+                first_image, first_origin = world_image, world_origin
+                self.log("Rynek jest już otwarty — pomijam kliknięcie NPC.")
+            else:
+                target = point.global_position(world_image.size, world_origin)
+                if target is None:
+                    raise RuntimeError(
+                        "Rozdzielczość, rozmiar pulpitu lub pozycja monitora różni się od kalibracji NPC. "
+                        "Kliknięcie zostało zablokowane — ustaw punkt ponownie."
+                    )
+                pyautogui.click(target[0], target[1])
+                self.log(f"Powrót do NPC: wykonano pojedyncze kliknięcie kalibrowanego punktu {point.x}, {point.y}.")
+                time.sleep(max(0.8, float(self.transition_delay.value())))
+                first_image, first_origin = capture_desktop()
+
+            first_report = analyse_market_screen(first_image)
+            time.sleep(0.30)
+            second_image, second_origin = capture_desktop()
+            second_report = analyse_market_screen(second_image)
+            if not market_return_verified(
+                first_report.market_detected, second_report.market_detected,
+                first_image.size, second_image.size, first_origin, second_origin,
+            ):
+                failure = "Nie udało się potwierdzić rynku w dwóch kolejnych zrzutach. Wykonano najwyżej jedno kliknięcie; nie będzie ponowienia."
+            else:
+                self.log("Powrót do rynku potwierdzony w dwóch stabilnych zrzutach.")
+        except Exception as error:
+            failure = str(error)
+        finally:
+            if was_main_visible:
+                self.showNormal()
+                self.raise_()
+                self.activateWindow()
+            if was_overlay_visible:
+                self.overlay.refresh()
+                self.overlay.show()
+
+        if failure:
+            self.log("Automatyczny powrót do rynku przerwany: " + failure)
+            QMessageBox.warning(self, "Nie potwierdzono powrotu do NPC", failure)
+            return False
+
+        QTimer.singleShot(350, lambda: self.start_scan(auto_buy_preapproved=True))
         return True
 
     def process_listing(self,x,observation_key=None):
