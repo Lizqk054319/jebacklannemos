@@ -215,3 +215,10 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Zmiany zapisane na main w commitach: workflow `6fc0b6b...`, walidacja GUI `0afe36a...`, helper OCR `a80f049...`, testy `20d3157...`, użycie helpera `40e55a2...`.
 - Python Checks i Windows Build należy ponownie sprawdzić dla najnowszego main; poprzedni build run `52526107894` może zostać anulowany przez concurrency po nowych commitach. Nie udostępniać starszego artefaktu jako finalnego.
 - Nadal brak walidacji na rzeczywistych screenshotach Roblox. Automatyczny zakup pozostaje wyłączony/read-only.
+
+
+## Zapis postępu — 29.12.2026, przenośny Tesseract
+- Dodatkowo wykryto ryzyko w paczce PyInstaller: sam plik `pol.traineddata` obok EXE nie wystarcza, jeśli Tesseract szuka danych językowych w swojej pierwotnej ścieżce instalacji.
+- Dodano `tessdata_path_for_executable` do `market_capture.py`; przy teście OCR GUI ustawia `TESSDATA_PREFIX` na katalog `tessdata` obok używanego `tesseract.exe`, gdy taki katalog istnieje.
+- Rozszerzono `tests/test_market_capture.py` o testy odnajdywania katalogu danych (istniejący/brakujący/niepodany executable).
+- Workflow Windows instaluje i weryfikuje `eng` + `pol` przed budowaniem. Wymaga ponownego potwierdzenia CI dla najnowszego commita.
