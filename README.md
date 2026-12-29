@@ -5,7 +5,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 ## Current implementation
 
 - Dark purple multi-tab desktop UI.
-- Consent prompt before full-desktop capture; OCR is processed locally.
+- Consent prompt before full-desktop capture; OCR is processed locally. The Windows build bundles Tesseract English and Polish (`eng` + `pol`) language data and points the portable OCR engine at its bundled `tessdata` directory. The app checks both language packs before scanning.
 - Conservative automatic market-screen diagnostic using multiple text anchors and exclusions for inventory/chest/selling views.
 - START now tries automatic full-screen 9×4 grid detection when no saved grid exists, then re-validates that the current desktop still shows the market and that the saved grid fits the current capture. Manual selection remains a fallback when automatic detection cannot decide.
 - Guarded page-refresh loop: detects one red and one green candidate near the bottom of the desktop, asks for confirmation, clicks green then re-detects and clicks red; stops if the pair becomes ambiguous.
@@ -46,7 +46,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 
 ## Build and tests
 
-GitHub Actions builds the Windows executable and bundles Tesseract OCR. The artifact is named `KosaAutoMarket-Windows`.
+GitHub Actions builds the Windows executable and bundles Tesseract OCR plus the Polish `pol.traineddata` language pack. The artifact is named `KosaAutoMarket-Windows`. The build verifies that Tesseract reports both `eng` and `pol` before packaging.
 
 Run unit tests:
 ```bash
