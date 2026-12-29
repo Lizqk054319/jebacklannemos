@@ -176,7 +176,10 @@ def listing_seen_key(listing: Listing, observation_key=None) -> tuple:
         tuple(normalize_enchant(x) for x in listing.enchants),
         listing.repairs, listing.name_color,
     )
-    return (observation_key, content) if observation_key is not None else (None, content)
+    # The page signature already contains the card's name and price. Using the
+    # stable slot identity alone prevents OCR variation in seller/tooltip text
+    # from creating duplicate samples for the same visible offer.
+    return ("slot", observation_key) if observation_key is not None else ("content", content)
 
 
 def comparable_key(listing: Listing) -> tuple:
