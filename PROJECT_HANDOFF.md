@@ -382,3 +382,14 @@ Eksport ustawień wywołuje `save_all()` przed utworzeniem backupu, aby obejmowa
 - Po jednym zakupie skaner zatrzymuje się. Użytkownik ręcznie otwiera ekwipunek, najeżdża na kupiony item, a aplikacja potwierdza dokładną nazwę w dwóch klatkach przed dopisaniem do rejestru.
 - Nowy branch `feature/guided-market-resume`: po pozytywnej weryfikacji pyta, czy kontynuować. Użytkownik ręcznie wraca do NPC, otwiera rynek, przełącza się do aplikacji i potwierdza wznowienie. `start_scan()` ponownie waliduje rynek/profil/siatkę przed następną sesją. Bez automatycznego klikania NPC i bez zgadywania klawisza interakcji.
 - PR #11 obejmuje tę zmianę i aktualizację README/handoff. Nadal nie ma walidacji na rzeczywistym zrzucie Roblox. Wymagane: screenshot rynku, tooltipów, przycisków stron, dialogu zakupu i ekwipunku z docelowego ekranu; przetestować na taniej ofercie.
+
+
+## Kontynuacja 29.12.2026 — automatyczny powrót NPC
+- PR #11 „Add guided market resume after verified purchase” został scalony do main po sukcesie obu workflow. Merge commit: 80aebcc671f0e9a9f662931fdc48f34ed7696478; Python Checks run 52564593449 SUCCESS; Windows Build run 52564593419 SUCCESS. Artifact tego PR jest kontrolny, nie finalny release.
+- Użytkownik potwierdził, że sam przeprowadzi testy na żywym Robloxie; ode mnie oczekuje dopracowania zakupu, automatycznego powrotu do NPC i finalnego EXE. Nie wysyłać pośrednich buildów.
+- Branch feature/verified-npc-auto-return: dodano market_npc.py z walidacją zapisanego punktu NPC, mapowaniem kliknięcia na podglądzie do współrzędnych źródłowego obrazu, blokadą przy zmianie rozdzielczości/pochodzenia monitora i wymogiem dwóch pozytywnych odczytów rynku.
+- Settings: checkbox automatycznego ponownego otwierania rynku (domyślnie OFF), wybór punktu NPC na screenshotcie normalnego widoku świata, status i usuwanie kalibracji.
+- Po potwierdzeniu zakupu w dwóch klatkach ekwipunku użytkownik zamyka inventory i potwierdza. Aplikacja chowa własne okna, wykonuje maksymalnie jedno kliknięcie zapisanego punktu, czeka i wymaga rozpoznania rynku w dwóch kolejnych klatkach o identycznym rozmiarze i pochodzeniu. Jeśli ekran/monitor się zmieni lub OCR nie potwierdzi rynku, nie klika ponownie i nie uruchamia skanera.
+- Jeśli rynek jest już otwarty, pomija kliknięcie NPC i przechodzi do walidacji dwóch klatek. Po sukcesie wznowienie skanera ponownie waliduje rynek/profil/siatkę; potwierdzenie auto-buy z początku sesji jest przenoszone wyłącznie do tego wewnętrznego wznowienia.
+- To nie prowadzi postaci przez mapę ani nie obraca kamery; zakłada, że po zakupie postać nadal stoi przy NPC. Użytkownik musi wskazać prawidłowy punkt NPC ze screenshotu i zamknąć inventory przed kliknięciem. Live validation należy do użytkownika.
+- Dodano tests/test_market_npc.py (5 testów) i włączono moduł do Python Checks, Windows Build, PyInstaller hidden imports oraz build_exe.bat.
