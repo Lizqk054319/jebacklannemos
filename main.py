@@ -1113,12 +1113,47 @@ class App(QMainWindow):
             authorization and second_dialog.confirm.center[0] + second_offset[0],
             second_dialog.confirm.center[1] + second_offset[1],
         )
-        self.log(f"Kliknięto zielone POTWIERDŹ dla {authorization.item} za {authorization.price:g}; wymagana jest osobna weryfikacja ekwipunku.")
+        self.log(f"Kliknięto zielone POTWIERDŹ dla {authorization.item} za {authorization.price:g}; czekam na ręczne otwarcie ekwipunku do weryfikacji.")
         self.stop_scan()
-        QMessageBox.information(
-            self, "Wysłano potwierdzenie zakupu",
-            f"Kliknięto zielone POTWIERDŹ dla: {authorization.item}\nCena: {authorization.price:g}\nSprzedawca: {authorization.seller}\n\nSkanowanie zatrzymano po jednej transakcji. Otwórz ekwipunek w Robloxie i użyj diagnostyki „TESTUJ WERYFIKACJĘ ITEMU W EKWIPUNKU”. Dopiero dwa zgodne odczyty potwierdzą, że przedmiot jest na koncie.",
+        answer = QMessageBox.question(
+            self, "Sprawdź zakup w ekwipunku",
+            f"Potwierdzenie zostało kliknięte dla {authorization.item}. Otwórz teraz ekwipunek w Robloxie (przełącz się Alt+Tab), a następnie wróć tutaj i wybierz TAK. Aplikacja wykona dwa odczyty OCR. Nie zakładam żadnego skrótu klawiszowego ani nie uznaję samego kliknięcia za udany zakup.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
+        if answer == QMessageBox.Yes:
+            try:
+                first_inventory, first_origin = self._capture_game_desktop()
+                time.sleep(.25)
+                second_inventory, second_origin = self._capture_game_desktop()
+                if first_origin != second_origin:
+                    raise RuntimeError("Pozycja pulpitu zmieniła się między odczytami.")
+                verification = analyse_inventory_stable(
+                    first_inventory, second_inventory, authorization.item
+                )
+                if verification.item_found:
+                    purchase = {
+                        "item": authorization.item,
+                        "price": authorization.price,
+                        "seller": authorization.seller,
+                        "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+                        "source": "auto_buy_verified",
+                    }
+                    self.buys.append(purchase)
+                    write(BUYS, self.buys)
+                    self.refresh_tables()
+                    self.overlay.refresh()
+                    self.log(f"ZAKUP POTWIERDZONY: {authorization.item} • {authorization.price:g} • {authorization.seller}.")
+                    QMessageBox.information(self, "Zakup potwierdzony",
+                        f"Przedmiot {authorization.item} został odczytany w dwóch kolejnych klatkach ekwipunku. Dodano go do rejestru zakupów.")
+                else:
+                    self.log("Zakup niezweryfikowany: " + verification.reason)
+                    QMessageBox.warning(self, "Nie potwierdzono zakupu",
+                        verification.reason + "\n\nNie dodano wpisu do rejestru zakupów. Sprawdź ekwipunek ręcznie.")
+            except Exception as error:
+                self.log("Błąd weryfikacji zakupu: " + str(error))
+                QMessageBox.warning(self, "Weryfikacja zakupu", str(error) + "\n\nNie dodano wpisu do rejestru zakupów.")
+        else:
+            self.log("Weryfikacja zakupu odłożona przez użytkownika; wpis nie został dodany do rejestru.")
         return True
 
     def process_listing(self,x,observation_key=None):
