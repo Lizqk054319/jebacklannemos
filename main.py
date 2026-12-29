@@ -320,10 +320,22 @@ class App(QMainWindow):
             self.cfg["auto_buy_enabled"] = bool(enabled)
             self.save_all()
 
+    def _toggle_npc_return(self, enabled):
+        if enabled and not self.cfg.get("npc_interaction_point"):
+            QMessageBox.warning(self, "Brak kalibracji NPC",
+                "Najpierw wybierz punkt NPC ze zrzutu ekranu w zwykłym widoku świata.")
+            self.auto_npc_return.blockSignals(True)
+            self.auto_npc_return.setChecked(False)
+            self.auto_npc_return.blockSignals(False)
+            enabled = False
+        if hasattr(self, "cfg"):
+            self.cfg["auto_npc_return_enabled"] = bool(enabled)
+            self.save_all()
+
     def style_table(self,t):
         t.setAlternatingRowColors(True); t.setSelectionBehavior(QTableWidget.SelectRows); t.setEditTriggers(QTableWidget.NoEditTriggers); t.verticalHeader().hide(); t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     def restore(self):
-        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7))); self.delay.setValue(float(self.cfg.get("tooltip_delay",1.0))); self.auto_refresh_scan.setChecked(self.cfg.get("auto_refresh_after_scan",False)); self.auto_buy.setChecked(bool(self.cfg.get("auto_buy_enabled",False))); self.confirm_slider.setValue(int(self.cfg.get("confirm_delay_tenths",10)))
+        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7))); self.delay.setValue(float(self.cfg.get("tooltip_delay",1.0))); self.auto_refresh_scan.setChecked(self.cfg.get("auto_refresh_after_scan",False)); self.auto_buy.setChecked(bool(self.cfg.get("auto_buy_enabled",False))); self.confirm_slider.setValue(int(self.cfg.get("confirm_delay_tenths",10))); self.auto_npc_return.setChecked(bool(self.cfg.get("auto_npc_return_enabled",False))); self._refresh_npc_point_status()
     def log(self,msg): self.logbox.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {msg}")
     def check_ocr(self):
         try:
@@ -725,6 +737,44 @@ class App(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, "Weryfikacja ekwipunku", str(e))
 
+    def _refresh_npc_point_status(self):
+        try:
+            point = NPCInteractionPoint.from_dict(self.cfg.get("npc_interaction_point"))
+            self.npc_point_status.setText(f"Punkt NPC zapisany • {point.x}, {point.y} • {point.screen_width}×{point.screen_height}")
+            self.npc_point_status.setStyleSheet(f"color:{GREEN};font-weight:700")
+        except Exception:
+            self.npc_point_status.setText("Punkt NPC: nieustawiony")
+            self.npc_point_status.setStyleSheet(f"color:{YELLOW};font-weight:700")
+
+    def choose_npc_point(self):
+        if not self.ensure_screen_consent():
+            return
+        try:
+            image, origin = self._capture_game_desktop()
+            dialog = NpcPointPicker(image, self)
+            if dialog.exec() != QDialog.Accepted or dialog.selected_point is None:
+                return
+            x, y = dialog.selected_point
+            point = NPCInteractionPoint(x, y, image.width, image.height, origin[0], origin[1])
+            self.cfg["npc_interaction_point"] = point.as_dict()
+            self.save_all()
+            self._refresh_npc_point_status()
+            self.log(f"Zapisano punkt interakcji NPC: {x}, {y} ({image.width}×{image.height}).")
+            QMessageBox.information(self, "Punkt NPC zapisany",
+                "Punkt został zapisany. Przy powrocie aplikacja sprawdzi rozdzielczość i monitor, kliknie go maksymalnie raz i zweryfikuje rynek w dwóch klatkach.")
+        except Exception as error:
+            QMessageBox.warning(self, "Kalibracja NPC", str(error))
+
+    def clear_npc_point(self):
+        self.cfg.pop("npc_interaction_point", None)
+        self.auto_npc_return.blockSignals(True)
+        self.auto_npc_return.setChecked(False)
+        self.auto_npc_return.blockSignals(False)
+        self.cfg["auto_npc_return_enabled"] = False
+        self.save_all()
+        self._refresh_npc_point_status()
+        self.log("Usunięto kalibrację punktu NPC.")
+
     def export_diagnostic_report(self):
         if not self.ensure_screen_consent():
             return
@@ -762,7 +812,7 @@ class App(QMainWindow):
             txt=ocr_image(im); found=any(x in txt.casefold() for x in ["market","rynek","najnowsze","najtańsze","najdroższe","sort"]); self.log("Podgląd przechwycony. "+("OCR widzi tekst rynku." if found else "Nie potwierdzono tekstu rynku w OCR."))
         except Exception as e:QMessageBox.warning(self,"Podgląd",str(e))
     def save_all(self):
-        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"tooltip_delay":self.delay.value(),"auto_refresh_after_scan":self.auto_refresh_scan.isChecked(),"auto_buy_enabled":self.auto_buy.isChecked(),"confirm_delay_tenths":self.confirm_slider.value(),"rules":self.rules})
+        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"tooltip_delay":self.delay.value(),"auto_refresh_after_scan":self.auto_refresh_scan.isChecked(),"auto_buy_enabled":self.auto_buy.isChecked(),"auto_npc_return_enabled":self.auto_npc_return.isChecked(),"confirm_delay_tenths":self.confirm_slider.value(),"rules":self.rules})
         if self.grid:self.cfg["market_grid"]=self.grid.as_dict()
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
@@ -862,7 +912,7 @@ class App(QMainWindow):
         if self.refresh_running: self.stop_page_refresh()
         if self.running: self.stop_scan()
 
-    def start_scan(self):
+    def start_scan(self, auto_buy_preapproved=False):
         if not getattr(self, "market_ready", False):
             QMessageBox.warning(self, "Wymagana diagnostyka", "Najpierw uruchom pełną diagnostykę rynku w zakładce Skaner rynku. Item Registry i START zostaną odblokowane dopiero po potwierdzeniu siatki i co najmniej trzech tooltipów.")
             self.tabs.setCurrentIndex(1)
@@ -920,7 +970,7 @@ class App(QMainWindow):
 
         if not self.rules:QMessageBox.warning(self,"Brak filtrów","Dodaj przynajmniej jeden filtr w zakładce Filtry."); self.tabs.setCurrentIndex(2); return
         if not self.check_ocr():return
-        if self.auto_buy.isChecked():
+        if self.auto_buy.isChecked() and not auto_buy_preapproved:
             answer=QMessageBox.warning(
                 self,"POTWIERDŹ AUTO-BUY NA TĘ SESJĘ",
                 "Automatyczny zakup jest włączony. W tej sesji program może kupić MAKSYMALNIE JEDNĄ ofertę po przejściu wszystkich kontroli OCR i kliknąć wyłącznie zielone POTWIERDŹ. Po próbie zakupowej skanowanie zatrzyma się. Po kliknięciu potwierdzenia musisz ręcznie otworzyć ekwipunek do weryfikacji. Jeśli nie chcesz kupować, anuluj i wyłącz AUTO-BUY w Settings.",
