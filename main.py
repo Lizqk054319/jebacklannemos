@@ -11,7 +11,7 @@ from market_navigation import detect_navigation_buttons, detect_market_navigatio
 from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card,listing_seen_key
 from market_cards import read_visible_cards, page_signature, page_change_observed, page_return_observed
 from market_purchase import detect_purchase_dialog, purchase_dialogs_stable
-from market_inventory import analyse_inventory_screen
+from market_inventory import analyse_inventory_screen, analyse_inventory_stable
 from market_start import grid_bounds_in_capture
 from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
@@ -329,12 +329,18 @@ class App(QMainWindow):
         if not self.ensure_screen_consent():
             return
         try:
-            image, _ = self._capture_game_desktop()
-            result = analyse_inventory_screen(image, expected)
+            image, offset = self._capture_game_desktop()
+            time.sleep(0.25)
+            second_image, second_offset = self._capture_game_desktop()
+            if offset != second_offset:
+                QMessageBox.warning(self, "Weryfikacja ekwipunku", 
+                    "Pozycja przechwytywanego pulpitu zmieniła się między odczytami. Wynik odrzucono.")
+                return
+            result = analyse_inventory_stable(image, second_image, expected)
             if result.item_found:
-                self.log(f"Weryfikacja ekwipunku: wykryto {expected}.")
+                self.log(f"Weryfikacja ekwipunku: dwukrotnie wykryto {expected}.")
                 QMessageBox.information(self, "Item wykryty",
-                    f"Ekwipunek został rozpoznany i OCR odczytał nazwę: {expected}.")
+                    f"Ekwipunek i dokładna nazwa zostały potwierdzone w dwóch kolejnych zrzutach: {expected}.")
             else:
                 self.log("Weryfikacja ekwipunku niepotwierdzona: " + result.reason)
                 QMessageBox.warning(self, "Nie potwierdzono itemu",
