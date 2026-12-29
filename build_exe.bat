@@ -41,7 +41,8 @@ if errorlevel 1 (echo Budowanie EXE nie powiodlo sie. & pause & exit /b 1)
 >> "dist\KosaAutoMarket\START-HERE.txt" echo 1. Run KosaAutoMarket.exe.
 >> "dist\KosaAutoMarket\START-HERE.txt" echo 2. Open the LIFESTEALPVP market in Roblox.
 >> "dist\KosaAutoMarket\START-HERE.txt" echo 3. Approve local screen capture when prompted.
->> "dist\KosaAutoMarket\START-HERE.txt" echo 4. Run full market diagnostics in the Scanner tab; it detects the 9x4 grid and slowly hovers sample listings to verify tooltips.\n>> "dist\KosaAutoMarket\START-HERE.txt" echo 5. Add filters after diagnostics pass, then press START SCAN on Overview.
+>> "dist\KosaAutoMarket\START-HERE.txt" echo 4. Run full market diagnostics in the Scanner tab; it detects the 9x4 grid and slowly hovers sample listings to verify tooltips.
+>> "dist\KosaAutoMarket\START-HERE.txt" echo 5. Add filters after diagnostics pass, then press START SCAN on Overview.
 >> "dist\KosaAutoMarket\START-HERE.txt" echo 6. Automatic buying is not implemented.
 
 if not exist "dist\KosaAutoMarket\KosaAutoMarket.exe" (echo EXE nie zostal znaleziony po budowaniu. & pause & exit /b 1)
