@@ -12,6 +12,7 @@ from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_m
 from market_cards import read_visible_cards, page_signature, page_change_observed, page_return_observed
 from market_purchase import detect_purchase_dialog, purchase_dialogs_stable
 from market_inventory import analyse_inventory_screen
+from market_start import grid_bounds_in_capture
 from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
 from market_enchants import CONFIRMED_ENCHANTS
@@ -486,11 +487,11 @@ class App(QMainWindow):
                 )
                 self.log("START zablokowany: bieżący ekran nie został potwierdzony jako rynek.")
                 return
-            local_left = self.grid.left - offset[0]
-            local_top = self.grid.top - offset[1]
-            if (local_left < 0 or local_top < 0
-                    or local_left + self.grid.width > image.width
-                    or local_top + self.grid.height > image.height):
+            local_grid = grid_bounds_in_capture(
+                (self.grid.left, self.grid.top, self.grid.width, self.grid.height),
+                image.size, offset
+            )
+            if local_grid is None:
                 QMessageBox.warning(
                     self, "Nieaktualna siatka",
                     "Zapisany obszar rynku nie mieści się w aktualnym przechwyceniu pulpitu. "
