@@ -1,6 +1,6 @@
 # Kosa AutoMarket — pełny zapis projektu i przekazanie kontekstu
 
-Ostatnia aktualizacja: 28.12.2026
+Ostatnia aktualizacja: 29.12.2026
 
 ## Repozytorium i zasady pracy
 - Repozytorium: https://github.com/Lizqk054319/jebacklannemos
@@ -182,3 +182,14 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Następny krok: uruchomić Python Checks dla gałęzi feature, przejrzeć wynik, następnie PR do main. Po scaleniu sprawdzić Python Checks i Windows Build oraz artifact. Potem kontynuować walidację OCR kart/tooltipów i dopiero później bezpieczny flow zakupu.
 
 - Dodatkowo pierwsze uruchomienie aplikacji wywołuje teraz zgodę na przechwytywanie ekranu po pokazaniu głównego okna (zapis zgody w ustawieniach; kolejne uruchomienia nie pytają ponownie). Zmiana znajduje się w commicie `cf3fb426302bec2df813edc5fa63889ffd5ce6c1`; wymaga ponownego CI dla najnowszego head PR #4.
+
+
+## Zapis postępu — 29.12.2026, kontynuacja
+- PR #4 „Auto-detect and validate the market when starting a scan” został scalony do `main` jako commit `817476b29ee94f5001af90504e75f928d72612dd`.
+- Zmiana dodaje zgodę na lokalne przechwytywanie pulpitu przy pierwszym uruchomieniu (wybór zapisywany w ustawieniach), próbę automatycznego wykrycia siatki 9×4 po START bez zapisanej kalibracji oraz ponowną kontrolę rynku i granic siatki przed skanowaniem.
+- Python Checks dla merge commit `817476b...` zakończył się sukcesem (run `52525540498`).
+- Windows Build dla merge commit `817476b...` uruchomiony jako run `52525540528`; w chwili zapisu instalował zależności. Wynik i artifact wymagają ponownego sprawdzenia.
+- PR #4 przeszedł dwa Python Checks na head `8bd186b5b6d46b8a1c650a2fb9aa7ff918c31f0d` (runy `52524802214` i `52524809417`), oba success.
+- Automatyczna detekcja siatki nadal ma wyłącznie testy syntetyczne. Nie ma jeszcze screenshotu rzeczywistego rynku użytkownika, więc nie należy deklarować jej niezawodności.
+- Automatyczny zakup nadal nie jest zaimplementowany. Rozpoznanie dialogu zakupu jest stabilizowane dwoma odczytami, ale pozostaje read-only.
+- Następne kroki: zweryfikować Windows Build i artifact dla `52525540528`; kontynuować poprawę detekcji siatki/kart i pokrycia testami; zaplanować bezpieczny, fail-closed flow zakupu dopiero po uzyskaniu rzeczywistych screenshotów rynku, tooltipa, potwierdzenia i ekwipunku.
