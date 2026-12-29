@@ -273,3 +273,5 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Wykryto błąd: `self.seen` (klucze deduplikacji ofert) było inicjalizowane tylko przy uruchomieniu aplikacji i nie było czyszczone po kolejnym naciśnięciu START. Po ponownym skanowaniu tej samej strony oferty mogły być całkowicie pomijane jako już widziane, mimo że rozpoczęła się nowa sesja.
 - Na gałęzi `fix/reset-scan-deduplication` dodano czyszczenie zbioru tuż przed rozpoczęciem każdej jawnej sesji START. Deduplikacja nadal działa w obrębie pojedynczej sesji i cykli odświeżania.
 - Zmiana wymaga Python Checks oraz przeglądu przed scaleniem. Nie zmienia automatycznego zakupu; zakup pozostaje wyłączony.
+
+- Uzupełnienie walidacji PR: workflow `windows-build.yml` uruchamia teraz Windows packaging również dla pull requestów kierowanych do `main`, dzięki czemu zmiany można sprawdzić w rzeczywistym środowisku Windows przed scaleniem. Artefakt z PR jest wyłącznie kontrolny i nie jest wydaniem dla użytkownika.
