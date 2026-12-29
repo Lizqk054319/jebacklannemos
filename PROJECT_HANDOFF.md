@@ -193,3 +193,15 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Automatyczna detekcja siatki nadal ma wyłącznie testy syntetyczne. Nie ma jeszcze screenshotu rzeczywistego rynku użytkownika, więc nie należy deklarować jej niezawodności.
 - Automatyczny zakup nadal nie jest zaimplementowany. Rozpoznanie dialogu zakupu jest stabilizowane dwoma odczytami, ale pozostaje read-only.
 - Następne kroki: zweryfikować Windows Build i artifact dla `52525540528`; kontynuować poprawę detekcji siatki/kart i pokrycia testami; zaplanować bezpieczny, fail-closed flow zakupu dopiero po uzyskaniu rzeczywistych screenshotów rynku, tooltipa, potwierdzenia i ekwipunku.
+
+
+## Zapis postępu — 29.12.2026, automatyczny start i walidacja siatki
+- PR #4 „Auto-detect and validate the market when starting a scan” scalony do `main` jako commit `817476b29ee94f5001af90504e75f928d72612dd`. Dwa Python Checks dla head PR #4 zakończyły się sukcesem (runy `52524802214`, `52524809417`).
+- Pierwsze uruchomienie pyta o zgodę na lokalne przechwytywanie pulpitu; decyzja jest zapisywana w `%APPDATA%/KosaAutoMarket/settings.json`. START próbuje automatycznej detekcji 9×4, gdy nie ma zapisanej siatki, i przed startem sprawdza aktualny widok rynku oraz granice siatki.
+- Dodano `market_start.py` z czystą funkcją `grid_bounds_in_capture`, która bezpiecznie przelicza współrzędne pulpitu na współrzędne obrazu i odrzuca puste/ujemne/wychodzące poza ekran obszary. Dodano sześć testów geometrii w `tests/test_market_start.py`.
+- START używa teraz tego samego sprawdzenia granic. Każde przygotowanie OCR nowej strony ponownie sprawdza, czy ekran nadal jest rynkiem i czy zapisana siatka nadal mieści się w przechwyceniu; sygnatura strony również odrzuca nieprawidłowe granice.
+- Uaktualniono workflowy Python i Windows, aby kompilowały i jawnie dołączały `market_start.py`; Windows Build ma teraz również jawny hidden import `market_inventory`. Plik START-HERE opisuje zgodę przy pierwszym uruchomieniu, przycisk START i ręczną kalibrację wyłącznie jako fallback.
+- Na końcu tej serii zmian najnowszy commit kodu to `aa63ed7741282f34410a3ffedc89137767ca305d`; uruchomione dla niego runy Actions: Python Checks `52526037661`, Windows Build `52526037631`. Wyniki trzeba sprawdzić; wcześniejsze runy były anulowane przez nowsze commity.
+- PR #4 jest scalony. Nie wysyłać artefaktu z wcześniejszego runu `52524480733` jako finalnego EXE — zawierał tylko wcześniejszy stan funkcji.
+- Nadal brak walidacji na rzeczywistym screenshotcie użytkownika. Automatyczna detekcja siatki jest eksperymentalna. Dialog zakupu jest rozpoznawany stabilnie w trybie read-only; aplikacja nie klika jeszcze ofert ani zielonej wełny. Automatyczna weryfikacja ekwipunku i powrót do NPC po zakupie nie są zintegrowane.
+- Następne kroki: doprowadzić najnowszy Python Checks i Windows Build do sukcesu, sprawdzić zawartość ZIP artefaktu, kontynuować testy OCR na rzeczywistych screenshotach i dopiero potem projektować/integrować fail-closed flow zakupu.
