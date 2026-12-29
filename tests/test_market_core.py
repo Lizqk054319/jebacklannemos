@@ -1,5 +1,5 @@
 import unittest
-from market_core import Listing, parse_number, parse_tooltip, matches_rule, price_summary, basic_matches_rule
+from market_core import Listing, parse_number, parse_tooltip, matches_rule, price_summary, basic_matches_rule, listing_seen_key
 
 
 class MarketCoreTests(unittest.TestCase):
@@ -121,6 +121,19 @@ Cena: 1.1k""")
         listing = Listing(item="Diamond Sword", price=100, enchants=["Sharpness I"])
         rule = {"item": "Diamond Sword", "limit": 200, "enchants": ["Sharpness I"], "enabled": False}
         self.assertFalse(matches_rule(listing, rule))
+
+    def test_seen_key_keeps_distinct_slots_with_identical_offers(self):
+        listing = Listing(item="Diamond Sword", price=500, name_color="unknown")
+        page = (("diamond sword", 500), ("diamond sword", 500))
+        first = listing_seen_key(listing, (page, 0))
+        second = listing_seen_key(listing, (page, 1))
+        repeated_first = listing_seen_key(listing, (page, 0))
+        self.assertNotEqual(first, second)
+        self.assertEqual(first, repeated_first)
+
+    def test_seen_key_without_slot_identity_keeps_legacy_deduplication(self):
+        listing = Listing(item="Diamond Sword", price=500)
+        self.assertEqual(listing_seen_key(listing), listing_seen_key(listing))
 
     def test_tooltip_must_match_card_item_and_price(self):
         from market_core import tooltip_matches_card
