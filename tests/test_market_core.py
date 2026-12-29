@@ -87,6 +87,12 @@ Cena: 1.1k""")
         self.assertFalse(matches_rule(enchanted, {"item": "Diamond Sword", "limit": 100, "enchant_mode": "required", "enchants": []}))
         self.assertFalse(matches_rule(plain, {"item": "Diamond Sword", "limit": 100, "enchant_mode": "unknown"}))
 
+    def test_no_enchants_mode_ignores_purchase_instruction_text(self):
+        listing = parse_tooltip("Diamond Sword\nNaprawy: 0\nCena: 100\nKliknij, aby kupić")
+        self.assertTrue(listing.tooltip_verified)
+        self.assertEqual(listing.unknown_details, [])
+        self.assertTrue(matches_rule(listing, {"item": "Diamond Sword", "limit": 100, "enchant_mode": "none"}))
+
     def test_no_enchants_mode_rejects_unclassified_tooltip_lines(self):
         listing = parse_tooltip("Diamond Sword\nMystery Rune\nNaprawy: 0\nCena: 100")
         self.assertEqual(listing.unknown_details, ["Mystery Rune"])
