@@ -152,7 +152,12 @@ def matches_rule(listing: Listing, rule: dict) -> bool:
         return False
     wanted = [normalize_enchant(x) for x in rule.get("enchants", [])]
     actual = [normalize_enchant(x) for x in listing.enchants]
-    if any(x not in actual for x in wanted):
+    enchant_mode = rule.get("enchant_mode", "required" if wanted else "any")
+    if enchant_mode == "none" and actual:
+        return False
+    if enchant_mode == "required" and (not wanted or any(x not in actual for x in wanted)):
+        return False
+    if enchant_mode not in {"any", "none", "required"}:
         return False
     min_repairs = rule.get("min_repairs")
     max_repairs = rule.get("max_repairs")
