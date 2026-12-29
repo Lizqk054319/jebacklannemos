@@ -129,7 +129,7 @@ class App(QMainWindow):
         v.addWidget(QLabel("HISTORIA WYKRYTYCH OFERT"))
         self.histtable=QTableWidget(0,8); self.histtable.setHorizontalHeaderLabels(["CZAS","PRZEDMIOT","CENA","SPRZEDAWCA","ENCHANTY","NAPRAWY","KOLOR","WYGASA"]); self.style_table(self.histtable); v.addWidget(self.histtable,3)
         v.addWidget(QLabel("ANALIZA CEN • MEDIANA I ROZRZUT"))
-        self.pricetable=QTableWidget(0,7); self.pricetable.setHorizontalHeaderLabels(["PRZEDMIOT","ENCHANTY","NAPRAWY","KOLOR","PRÓBKI","MEDIANA","MIN–MAX"]); self.style_table(self.pricetable); v.addWidget(self.pricetable,2)
+        self.pricetable=QTableWidget(0,7); self.pricetable.setHorizontalHeaderLabels(["PRZEDMIOT","ENCHANTY","NAPRAWY","KOLOR","PRÓBKI","MEDIANA","MIN–MAX","NAJNOWSZA PRÓBKA"]); self.style_table(self.pricetable); v.addWidget(self.pricetable,2)
         self.tabs.addTab(p,"Historia / ceny")
     def make_settings(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("SILNIK OCR")); self.tesspath=QLineEdit(); self.tesspath.setPlaceholderText("Zostaw puste, jeśli OCR jest dołączony"); l.addWidget(self.tesspath)
@@ -634,7 +634,7 @@ class App(QMainWindow):
     def process_listing(self,x):
         key=(x.item.casefold(),x.price,x.seller,tuple(x.enchants),x.repairs,x.name_color)
         if key in self.seen:return
-        self.seen.add(key); self.history.append({"time":time.strftime("%Y-%m-%d %H:%M:%S"),"item":x.item,"price":x.price,"seller":x.seller,"enchants":x.enchants,"repairs":x.repairs,"expires":x.expires,"raw_text":x.raw_text,"name_color":x.name_color}); self.history=self.history[-3000:]; write(HIST,self.history)
+        self.seen.add(key); observed_at=time.strftime("%Y-%m-%d %H:%M:%S"); x.observed_at=observed_at; self.history.append({"time":observed_at,"item":x.item,"price":x.price,"seller":x.seller,"enchants":x.enchants,"repairs":x.repairs,"expires":x.expires,"raw_text":x.raw_text,"name_color":x.name_color}); self.history=self.history[-3000:]; write(HIST,self.history)
         good=[r for r in self.rules if r.get("enabled",True) and matches_rule(x,r)]
         if good:self.log(f"OKAZJA: {x.item} • {x.price:g} • {x.seller or 'sprzedawca?'}"); QApplication.beep() if self.sound.isChecked() else None
         self.refresh_tables()
@@ -665,11 +665,11 @@ class App(QMainWindow):
             i=self.histtable.rowCount(); self.histtable.insertRow(i); vals=[r.get("time",""),r.get("item",""),r.get("price",""),r.get("seller",""),", ".join(r.get("enchants",[])),r.get("repairs","—"),r.get("name_color","unknown"),r.get("expires","")]
             for c,x in enumerate(vals):self.histtable.setItem(i,c,QTableWidgetItem(str(x)))
         self.pricetable.setRowCount(0)
-        price_items=[Listing(item=r.get("item",""),price=r.get("price"),enchants=r.get("enchants",[]),repairs=r.get("repairs"),name_color=r.get("name_color","unknown")) for r in self.history]
+        price_items=[Listing(item=r.get("item",""),price=r.get("price"),enchants=r.get("enchants",[]),repairs=r.get("repairs"),name_color=r.get("name_color","unknown"),observed_at=r.get("time","")) for r in self.history]
         for key,summary in sorted(price_summary(price_items).items(),key=lambda item:item[0][0]):
             i=self.pricetable.rowCount(); self.pricetable.insertRow(i)
             item_name,enchants,repairs,color=key
-            vals=[item_name,", ".join(enchants),repairs if repairs is not None else "—",color,summary["count"],f'{summary["median"]:g}',f'{summary["minimum"]:g}–{summary["maximum"]:g}']
+            vals=[item_name,", ".join(enchants),repairs if repairs is not None else "—",color,summary["count"],f'{summary["median"]:g}',f'{summary["minimum"]:g}–{summary["maximum"]:g}',summary["newest_sample"] or "—']
             for col,value in enumerate(vals):self.pricetable.setItem(i,col,QTableWidgetItem(str(value)))
         self.buytable.setRowCount(0)
         for r in reversed(self.buys[-200:]):
