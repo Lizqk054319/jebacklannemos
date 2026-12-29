@@ -37,7 +37,7 @@ class HistoryCsvTests(unittest.TestCase):
             count = write_history_csv(path, records)
             self.assertEqual(count, 1)
             raw = path.read_bytes()
-            self.assertTrue(raw.startswith(b"\\xef\\xbb\\xbf"))
+            self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
             with path.open(encoding="utf-8-sig", newline="") as handle:
                 rows = list(csv.DictReader(handle))
         self.assertEqual(rows[0]["item"], "Miecz Życia")
