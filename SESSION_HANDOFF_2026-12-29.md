@@ -136,3 +136,15 @@ Po przeglądzie kodu wykryto, że wynik tooltipa mógł być oznaczony jako popr
 - Po jednym zakupie skaner zatrzymuje się. Użytkownik ręcznie otwiera ekwipunek, najeżdża na kupiony item, a aplikacja potwierdza dokładną nazwę w dwóch klatkach przed dopisaniem do rejestru.
 - Nowy branch `feature/guided-market-resume`: po pozytywnej weryfikacji pyta, czy kontynuować. Użytkownik ręcznie wraca do NPC, otwiera rynek, przełącza się do aplikacji i potwierdza wznowienie. `start_scan()` ponownie waliduje rynek/profil/siatkę przed następną sesją. Bez automatycznego klikania NPC i bez zgadywania klawisza interakcji.
 - PR #11 obejmuje tę zmianę i aktualizację README/handoff. Nadal nie ma walidacji na rzeczywistym zrzucie Roblox. Wymagane: screenshot rynku, tooltipów, przycisków stron, dialogu zakupu i ekwipunku z docelowego ekranu; przetestować na taniej ofercie.
+
+
+## Nowe polecenie użytkownika — 29.12.2026
+„Testy sam przeprowadze Dopracowanie masz zrobić Powórt też masz zrobić Test całego cyklu to chyba ja mam zrobić nwm No i build ty zrobisz więc lecisz z tym bossie. Zrób zapis chatu.”
+Ustalenia:
+- Użytkownik sam wykona testy na prawdziwym Robloxie, w tym test całego cyklu. Nie pytać ponownie o screeny na tym etapie.
+- Ode mnie: dopracowanie automatycznego zakupu, implementacja powrotu do NPC/ponownego otwarcia rynku, testy jednostkowe/CI, aktualizacja handoffów i finalny Windows EXE po zakończeniu prac.
+- PR #11 został scalony: merge 80aebcc671f0e9a9f662931fdc48f34ed7696478, Python Checks 52564593449 SUCCESS, Windows Build 52564593419 SUCCESS (kontrolny).
+- Nowy branch: feature/verified-npc-auto-return.
+- Implementacja powrotu: punkt NPC wybierany kliknięciem na zrzucie normalnego widoku świata; zapis wiąże punkt z rozdzielczością i origin monitora. Po weryfikacji inventory user zamyka inventory i zatwierdza powrót. App klika punkt tylko raz, następnie wymaga dwóch odczytów OCR potwierdzających rynek. Bez ruchu postaci/kamery, bez ponawiania kliknięcia przy niepowodzeniu. Checkbox domyślnie OFF.
+- Auto-buy pozostaje opt-in i OFF domyślnie. Wewnętrzny restart po pozytywnym powrocie nie pyta ponownie o zgodę na auto-buy, bo user zaakceptował ją na początku bieżącej sesji.
+- Użytkownik ma sam sprawdzić pełny cykl na żywej grze. Artifact z PR nie jest finalnym wydaniem; finalny EXE przekazać dopiero po zakończeniu implementacji i CI.
