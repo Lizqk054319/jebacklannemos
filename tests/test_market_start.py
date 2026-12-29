@@ -12,7 +12,7 @@ class GridBoundsTests(unittest.TestCase):
 
     def test_virtual_desktop_offset_is_removed(self):
         self.assertEqual(
-            grid_bounds_in_capture((0, 100, 800, 360), (1920, 1080), (-1920, 0)),
+            grid_bounds_in_capture((0, 100, 800, 360), (3840, 1080), (-1920, 0)),
             (1920, 100, 800, 360),
         )
 
