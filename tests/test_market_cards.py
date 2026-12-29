@@ -69,5 +69,27 @@ class VisibleCardTests(unittest.TestCase):
         self.assertFalse(page_return_observed(before, (None, None, None, None)))
 
 
+    def test_purchase_guard_requires_exact_same_slot_identity(self):
+        from market_cards import VisibleCard, card_identity_matches
+        expected = VisibleCard(0, 0, 0, "Diamond Sword", 1100.0, "purple", .95, "", ())
+        same = VisibleCard(0, 0, 0, "Diamond  Sword", 1100.0, "purple", .94, "", ())
+        changed_name = VisibleCard(0, 0, 0, "Diamond Axe", 1100.0, "purple", .95, "", ())
+        changed_price = VisibleCard(0, 0, 0, "Diamond Sword", 1099.0, "purple", .95, "", ())
+        changed_color = VisibleCard(0, 0, 0, "Diamond Sword", 1100.0, "red", .95, "", ())
+        unreadable = VisibleCard(0, 0, 0, "", None, "unknown", 0.0, "", ())
+        self.assertTrue(card_identity_matches(expected, same))
+        self.assertFalse(card_identity_matches(expected, changed_name))
+        self.assertFalse(card_identity_matches(expected, changed_price))
+        self.assertFalse(card_identity_matches(expected, changed_color))
+        self.assertFalse(card_identity_matches(expected, unreadable))
+
+    def test_purchase_guard_allows_color_comparison_when_original_color_unknown(self):
+        from market_cards import VisibleCard, card_identity_matches
+        expected = VisibleCard(0, 0, 0, "Iron Helmet", 250.0, "unknown", .90, "", ())
+        observed = VisibleCard(0, 0, 0, "Iron Helmet", 250.0, "blue", .93, "", ())
+        self.assertTrue(card_identity_matches(expected, observed))
+
+
+
 if __name__ == "__main__":
     unittest.main()
