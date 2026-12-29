@@ -99,20 +99,15 @@ def _label_bounds(image: Image.Image, language: str = "eng+pol"):
                int(data.get("par_num", [0]*len(data["text"]))[i]),
                int(data.get("line_num", [0]*len(data["text"]))[i]))
         lines.setdefault(key, []).append((text, int(data["left"][i]), int(data["top"][i]),
-                                           int(data["width"][i]), int(data["height"][i])))
+                                           int(data["width"][i]), int(data["height"][i]),
+                                           max(0.0, confidence)))
     output = []
     for words in lines.values():
         words.sort(key=lambda word: word[1])
         joined = _norm(" ".join(word[0] for word in words))
         x0=min(w[1] for w in words); y0=min(w[2] for w in words)
         x1=max(w[1]+w[3] for w in words); y1=max(w[2]+w[4] for w in words)
-        line_confidence = sum(
-            max(0.0, float(data["conf"][i])) for i in range(len(data["text"]))
-            if str(data["text"][i]).strip()
-            and (int(data.get("block_num", [0]*len(data["text"]))[i]),
-                 int(data.get("par_num", [0]*len(data["text"]))[i]),
-                 int(data.get("line_num", [0]*len(data["text"]))[i])) == key
-        ) / max(1, len(words))
+        line_confidence = sum(word[5] for word in words) / max(1, len(words))
         output.append((joined,(x0,y0,x1,y1),min(1.0,line_confidence/100.0)))
     return output
 
@@ -141,9 +136,6 @@ def detect_purchase_dialog(image: Image.Image, language: str = "eng+pol") -> Pur
     back_label, back_ocr_confidence = back_record
     if min(confirm_ocr_confidence, back_ocr_confidence) < 0.85:
         return None
-    if confirm_label is None or back_label is None:
-        return None
-
     greens = _components(image, "green")
     reds = _components(image, "red")
     if len(greens) != 1 or len(reds) != 1:
