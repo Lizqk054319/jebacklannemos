@@ -1,5 +1,5 @@
 from __future__ import annotations
-import csv,ctypes,json,os,sys,time
+import ctypes,json,os,sys,time
 from pathlib import Path
 import pyautogui,pytesseract
 from PIL import ImageDraw
@@ -16,6 +16,7 @@ from market_start import grid_bounds_in_capture
 from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
 from market_enchants import CONFIRMED_ENCHANTS
+from market_history import history_query_matches, write_history_csv
 
 DATA=Path(os.environ.get("APPDATA",Path.home()/"AppData"/"Roaming"))/"KosaAutoMarket"
 DATA.mkdir(parents=True,exist_ok=True)
@@ -897,7 +898,7 @@ class App(QMainWindow):
         for table in (self.histtable,self.pricetable):
             for row in range(table.rowCount()):
                 values=[table.item(row,col).text() for col in range(table.columnCount()) if table.item(row,col)]
-                table.setRowHidden(row,bool(query) and query not in " ".join(values).casefold())
+                table.setRowHidden(row,not history_query_matches(query,values))
         if hasattr(self,"history_count"):
             visible=sum(1 for row in range(self.histtable.rowCount()) if not self.histtable.isRowHidden(row))
             self.history_count.setText(f"{visible}/{len(self.history)} widocznych obserwacji")
@@ -912,14 +913,10 @@ class App(QMainWindow):
         path,_=QFileDialog.getSaveFileName(self,"Eksport historii ofert","KosaAutoMarket-history.csv","CSV (*.csv)")
         if not path:return
         if not path.lower().endswith(".csv"):path += ".csv"
-        fields=["time","item","price","seller","enchants","repairs","expires","name_color","raw_text"]
         try:
-            with open(path,"w",newline="",encoding="utf-8-sig") as handle:
-                writer=csv.DictWriter(handle,fieldnames=fields,extrasaction="ignore"); writer.writeheader()
-                for record in self.history:
-                    row=dict(record); row["enchants"]=", ".join(record.get("enchants") or []); writer.writerow(row)
-            self.log(f"Wyeksportowano {len(self.history)} obserwacji do CSV.")
-            QMessageBox.information(self,"Eksport zakończony",f"Zapisano {len(self.history)} rekordów.")
+            exported=write_history_csv(path,self.history)
+            self.log(f"Wyeksportowano {exported} obserwacji do CSV.")
+            QMessageBox.information(self,"Eksport zakończony",f"Zapisano {exported} rekordów.")
         except Exception as error:QMessageBox.warning(self,"Eksport nieudany",str(error))
     def clear_history(self):
         if not self.history:return
