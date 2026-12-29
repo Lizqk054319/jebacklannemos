@@ -6,7 +6,7 @@ from PIL import ImageDraw
 from PySide6.QtCore import Qt,QTimer,QRect,QPoint
 from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
-from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image,missing_ocr_languages
+from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image,missing_ocr_languages,tessdata_path_for_executable
 from market_navigation import detect_navigation_buttons, detect_market_navigation
 from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card
 from market_cards import read_visible_cards, page_signature, page_change_observed, page_return_observed
@@ -145,6 +145,9 @@ class App(QMainWindow):
         try:
             if self.tesspath.text().strip():
                 pytesseract.pytesseract.tesseract_cmd=self.tesspath.text().strip()
+            tessdata_dir=tessdata_path_for_executable(pytesseract.pytesseract.tesseract_cmd)
+            if tessdata_dir:
+                os.environ["TESSDATA_PREFIX"]=tessdata_dir
             ver=pytesseract.get_tesseract_version()
             languages=set(pytesseract.get_languages(config=""))
             missing=missing_ocr_languages(languages)
