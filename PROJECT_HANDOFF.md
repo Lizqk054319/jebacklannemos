@@ -239,3 +239,10 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Commity: `df69592` (helper), `e25431f` (test), `2e2b0b0` (integracja skanera).
 - Weryfikacja wcześniejszego stanu: Python Checks run `52527844376` — success; Windows Build run `52527844385` — success; artifact `KosaAutoMarket-Windows` istnieje dla commita `14165f5`, ale jest buildem pośrednim i nie jest wydaniem finalnym.
 - Nowszy kod wymaga ponownego uruchomienia obu workflowów i przejrzenia wyników.
+
+## Deduplikacja historii cen — doprecyzowanie (29.12.2026)
+- Klucz obserwacji opiera się teraz wyłącznie na stabilnej parze (sygnatura strony, indeks slotu), gdy ta tożsamość jest dostępna. Zmiany/odczytowe wahania sprzedawcy, enchantów lub liczby napraw nie tworzą kolejnych próbek dla tego samego slotu.
+- Dwa identyczne itemy w różnych slotach nadal liczą się jako dwie osobne oferty/próbki.
+- Test rozszerzono o przypadek, w którym OCR szczegółów różni się między odczytami tego samego slotu.
+- Commity: `7fdfb5d` (stabilizacja klucza), `2584f08` (test).
+- Ostatni kod do ponownego sprawdzenia workflowami: `2584f0877674b79457eaec4b0c37be15447e9e39`.
