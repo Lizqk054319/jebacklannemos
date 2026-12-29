@@ -69,7 +69,7 @@ class App(QMainWindow):
         self.tabs=QTabWidget(); out.addWidget(self.tabs); self.make_dashboard(); self.make_scanner(); self.make_filters(); self.make_account(); self.make_history(); self.make_settings()
     def make_dashboard(self):
         p=QWidget(); v=QVBoxLayout(p); row=QHBoxLayout()
-        self.start=QPushButton("▶ START — SKANUJ USTAWIONĄ SIATKĘ"); self.start.setObjectName("go"); self.start.clicked.connect(self.start_scan)
+        self.start=QPushButton("▶ START — AUTO WYKRYJ I SKANUJ RYNEK"); self.start.setObjectName("go"); self.start.clicked.connect(self.start_scan)
         self.stop=QPushButton("■ STOP"); self.stop.setObjectName("stop"); self.stop.clicked.connect(self.stop_scan); self.stop.setEnabled(False)
         snap=QPushButton("PODGLĄD EKRANU"); snap.clicked.connect(self.preview_screen)
         row.addWidget(self.start,3); row.addWidget(self.stop,1); row.addWidget(snap,1); v.addLayout(row)
@@ -462,7 +462,49 @@ class App(QMainWindow):
     def start_scan(self):
         if not self.ensure_screen_consent():
             return
-        if not self.grid:QMessageBox.warning(self,"Brak siatki","Najpierw zaznacz siatkę rynku w zakładce Skaner rynku."); self.tabs.setCurrentIndex(1); return
+
+        # START should not force the user to draw a region manually. Try the
+        # conservative full-screen 9x4 detector first; manual calibration stays
+        # available only as an explicit fallback when the detector cannot decide.
+        if not self.grid:
+            self.detect_grid_automatically()
+            if not self.grid:
+                self.tabs.setCurrentIndex(1)
+                return
+
+        # Re-check the live desktop on every start. A previously saved rectangle
+        # must never cause the scanner to read an inventory/chest or an unrelated
+        # window after the user changes screens or monitor layout.
+        try:
+            image, offset = self._capture_game_desktop()
+            report = analyse_market_screen(image)
+            if not report.market_detected:
+                QMessageBox.warning(
+                    self, "Nie potwierdzono rynku",
+                    "Aktualny ekran nie został rozpoznany jako rynek LIFESTEALPVP. "
+                    "Otwórz rynek u NPC i spróbuj ponownie. Skanowanie nie zostało uruchomione."
+                )
+                self.log("START zablokowany: bieżący ekran nie został potwierdzony jako rynek.")
+                return
+            local_left = self.grid.left - offset[0]
+            local_top = self.grid.top - offset[1]
+            if (local_left < 0 or local_top < 0
+                    or local_left + self.grid.width > image.width
+                    or local_top + self.grid.height > image.height):
+                QMessageBox.warning(
+                    self, "Nieaktualna siatka",
+                    "Zapisany obszar rynku nie mieści się w aktualnym przechwyceniu pulpitu. "
+                    "Uruchom automatyczne wykrywanie siatki 9 × 4 ponownie."
+                )
+                self.grid = None
+                self.grid_status()
+                self.tabs.setCurrentIndex(1)
+                return
+        except Exception as e:
+            QMessageBox.warning(self, "Nie udało się sprawdzić ekranu", str(e))
+            self.log("START zablokowany podczas kontroli ekranu: " + str(e))
+            return
+
         if not self.rules:QMessageBox.warning(self,"Brak filtrów","Dodaj przynajmniej jeden filtr w zakładce Filtry."); self.tabs.setCurrentIndex(2); return
         if not self.check_ocr():return
         if self.auto_refresh_scan.isChecked():
@@ -684,5 +726,5 @@ def main():
     if sys.platform == 'win32':
         try: ctypes.windll.user32.SetProcessDPIAware()
         except Exception: pass
-    app=QApplication(sys.argv); w=App(); w.show(); sys.exit(app.exec())
+    app=QApplication(sys.argv); w=App(); w.show(); QTimer.singleShot(400, w.ensure_screen_consent); sys.exit(app.exec())
 if __name__=="__main__":main()
