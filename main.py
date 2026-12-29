@@ -10,7 +10,7 @@ from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr
 from market_navigation import detect_navigation_buttons, detect_market_navigation
 from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card
 from market_cards import read_visible_cards, page_signature, page_change_observed, page_return_observed
-from market_purchase import detect_purchase_dialog
+from market_purchase import detect_purchase_dialog, purchase_dialogs_stable
 from market_inventory import analyse_inventory_screen
 from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
@@ -277,11 +277,17 @@ class App(QMainWindow):
             return
         try:
             image, offset = self._capture_game_desktop()
-            result = detect_purchase_dialog(image)
+            first = detect_purchase_dialog(image)
+            time.sleep(0.25)
+            second_image, second_offset = self._capture_game_desktop()
+            if offset != second_offset or image.size != second_image.size:
+                result = None
+            else:
+                result = purchase_dialogs_stable(first, detect_purchase_dialog(second_image))
             if result is None:
                 QMessageBox.warning(self, "Ekran zakupu nierozpoznany",
-                    "Nie potwierdzono jednocześnie tekstu „Potwierdź zakup”, tekstu „Wróć”, zielonej kontrolki po lewej i czerwonej po prawej. Niczego nie kliknięto.")
-                self.log("Diagnostyka zakupu: dialog niejednoznaczny; brak kliknięć.")
+                    "Nie potwierdzono dwóch kolejnych, zgodnych odczytów zielonego przycisku „Potwierdź zakup” i czerwonego „Wróć”. Niczego nie kliknięto.")
+                self.log("Diagnostyka zakupu: dwa kolejne odczyty nie były stabilne; brak kliknięć.")
                 return
             self.log(f"Dialog potwierdzenia rozpoznany ({result.confidence:.0%}); zielony {result.confirm.center}, czerwony {result.back.center}. Test tylko odczytał ekran.")
             QMessageBox.information(self, "Dialog rozpoznany",
