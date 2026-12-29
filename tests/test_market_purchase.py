@@ -12,14 +12,39 @@ class PurchaseDialogTests(unittest.TestCase):
         draw.rectangle((250,300,310,360),fill="#39d353")
         draw.rectangle((500,300,560,360),fill="#e53935")
         labels.return_value=[
-            ("potwierdz zakup",(220,380,340,405)),
-            ("wroc",(490,380,570,405)),
+            ("potwierdz zakup",(220,380,340,405),0.98),
+            ("wroc",(490,380,570,405),0.97),
         ]
         result=detect_purchase_dialog(image)
         self.assertIsNotNone(result)
         self.assertLess(result.confirm.center[0],result.back.center[0])
         self.assertEqual(result.confirm.color,"green")
         self.assertEqual(result.back.color,"red")
+
+
+    @patch("market_purchase._label_bounds")
+    def test_rejects_low_real_ocr_confidence(self, labels):
+        image=Image.new("RGB",(800,500),"#17121f")
+        draw=ImageDraw.Draw(image)
+        draw.rectangle((250,300,310,360),fill="#39d353")
+        draw.rectangle((500,300,560,360),fill="#e53935")
+        labels.return_value=[
+            ("potwierdz zakup",(220,380,340,405),0.84),
+            ("wroc",(490,380,570,405),0.99),
+        ]
+        self.assertIsNone(detect_purchase_dialog(image))
+
+    @patch("market_purchase._label_bounds")
+    def test_legacy_label_records_without_confidence_fail_closed(self, labels):
+        image=Image.new("RGB",(800,500),"#17121f")
+        draw=ImageDraw.Draw(image)
+        draw.rectangle((250,300,310,360),fill="#39d353")
+        draw.rectangle((500,300,560,360),fill="#e53935")
+        labels.return_value=[
+            ("potwierdz zakup",(220,380,340,405)),
+            ("wroc",(490,380,570,405)),
+        ]
+        self.assertIsNone(detect_purchase_dialog(image))
 
     @patch("market_purchase._label_bounds")
     def test_rejects_reversed_button_order(self, labels):
@@ -28,8 +53,8 @@ class PurchaseDialogTests(unittest.TestCase):
         draw.rectangle((500,300,560,360),fill="#39d353")
         draw.rectangle((250,300,310,360),fill="#e53935")
         labels.return_value=[
-            ("potwierdz zakup",(470,380,590,405)),
-            ("wroc",(220,380,340,405)),
+            ("potwierdz zakup",(470,380,590,405),0.98),
+            ("wroc",(220,380,340,405),0.98),
         ]
         self.assertIsNone(detect_purchase_dialog(image))
 
@@ -39,7 +64,7 @@ class PurchaseDialogTests(unittest.TestCase):
         draw=ImageDraw.Draw(image)
         draw.rectangle((250,300,310,360),fill="#39d353")
         draw.rectangle((500,300,560,360),fill="#e53935")
-        labels.return_value=[("potwierdz zakup",(220,380,340,405))]
+        labels.return_value=[("potwierdz zakup",(220,380,340,405),0.98)]
         self.assertIsNone(detect_purchase_dialog(image))
 
     @patch("market_purchase._label_bounds")
@@ -49,8 +74,8 @@ class PurchaseDialogTests(unittest.TestCase):
         draw.rectangle((250,300,310,360),fill="#39d353")
         draw.rectangle((500,300,560,360),fill="#e53935")
         labels.return_value=[
-            ("potwierdz zakup",(40,30,160,55)),
-            ("wroc",(650,30,710,55)),
+            ("potwierdz zakup",(40,30,160,55),0.98),
+            ("wroc",(650,30,710,55),0.98),
         ]
         self.assertIsNone(detect_purchase_dialog(image))
 
@@ -62,8 +87,8 @@ class PurchaseDialogTests(unittest.TestCase):
         draw.rectangle((350,300,410,360),fill="#39d353")
         draw.rectangle((560,300,620,360),fill="#e53935")
         labels.return_value=[
-            ("potwierdz zakup",(150,380,270,405)),
-            ("wroc",(550,380,630,405)),
+            ("potwierdz zakup",(150,380,270,405),0.98),
+            ("wroc",(550,380,630,405),0.98),
         ]
         self.assertIsNone(detect_purchase_dialog(image))
 
