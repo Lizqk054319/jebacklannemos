@@ -543,8 +543,12 @@ class App(QMainWindow):
             report = analyse_market_screen(image)
             if not report.market_detected:
                 return None
-            local = (self.grid.left-offset[0], self.grid.top-offset[1],
-                     self.grid.width, self.grid.height)
+            local = grid_bounds_in_capture(
+                (self.grid.left, self.grid.top, self.grid.width, self.grid.height),
+                image.size, offset
+            )
+            if local is None:
+                return None
             try:
                 cards = read_visible_cards(image, local, self.cols.value(), self.rows.value())
             except Exception:
@@ -614,8 +618,15 @@ class App(QMainWindow):
         self.timer.start(max(500,int(self.delay.value()*1000)))
     def _prepare_card_scan(self):
         image, offset = self._capture_game_desktop()
-        local = (self.grid.left-offset[0], self.grid.top-offset[1],
-                 self.grid.width, self.grid.height)
+        report = analyse_market_screen(image)
+        if not report.market_detected:
+            raise RuntimeError("Aktualny ekran nie został potwierdzony jako rynek; skanowanie przerwano.")
+        local = grid_bounds_in_capture(
+            (self.grid.left, self.grid.top, self.grid.width, self.grid.height),
+            image.size, offset
+        )
+        if local is None:
+            raise RuntimeError("Zapisana siatka nie mieści się w aktualnym przechwyceniu pulpitu.")
         self.card_results = read_visible_cards(image, local, self.cols.value(), self.rows.value())
         self.card_origin = offset
         readable = sum(1 for card in self.card_results if card.item and card.price is not None)
