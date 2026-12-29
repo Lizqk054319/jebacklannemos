@@ -117,6 +117,11 @@ Cena: 1.1k""")
         self.assertFalse(basic_matches_rule("Diamond Pickaxe", 500, "unknown", {**rule, "enabled": False}))
 
 
+    def test_disabled_rule_never_matches_detailed_listing(self):
+        listing = Listing(item="Diamond Sword", price=100, enchants=["Sharpness I"])
+        rule = {"item": "Diamond Sword", "limit": 200, "enchants": ["Sharpness I"], "enabled": False}
+        self.assertFalse(matches_rule(listing, rule))
+
     def test_tooltip_must_match_card_item_and_price(self):
         from market_core import tooltip_matches_card
         self.assertTrue(tooltip_matches_card("Diamond Sword", 1100, "Diamond Sword", 1100))
