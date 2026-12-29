@@ -1171,6 +1171,13 @@ class App(QMainWindow):
                     self.log(f"ZAKUP POTWIERDZONY: {authorization.item} • {authorization.price:g} • {authorization.seller}.")
                     QMessageBox.information(self, "Zakup potwierdzony",
                         f"Przedmiot {authorization.item} został odczytany w dwóch kolejnych klatkach ekwipunku. Dodano go do rejestru zakupów.")
+                    resume = QMessageBox.question(
+                        self, "Wrócić do skanowania?",
+                        "Jeśli chcesz kontynuować, przełącz się do Roblox, ponownie otwórz rynek u NPC i wróć tutaj przez Alt+Tab. Po kliknięciu TAK aplikacja ponownie sprawdzi, czy rynek jest widoczny, oraz czy zapisany profil i siatka nadal pasują. Nie będzie samodzielnie klikać NPC ani zakładać jego pozycji.",
+                        QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+                    )
+                    if resume == QMessageBox.Yes:
+                        QTimer.singleShot(250, self.start_scan)
                 else:
                     self.log("Zakup niezweryfikowany: " + verification.reason)
                     QMessageBox.warning(self, "Nie potwierdzono zakupu",
