@@ -58,7 +58,7 @@ class App(QMainWindow):
         super().__init__(); self.cfg=read(CFG,{}); self.rules=self.cfg.get("rules",[]); self.history=read(HIST,[]); self.buys=read(BUYS,[])
         try:self.grid=ScreenRegion.from_dict(self.cfg["market_grid"])
         except Exception:self.grid=None
-        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set(); self.card_results=None; self.card_origin=(0,0); self.page_signature_before=None; self.page_signature_next=None; self.refresh_signature_before=None
+        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set(); self.card_results=None; self.card_origin=(0,0); self.page_signature_before=None; self.page_signature_next=None; self.refresh_signature_before=None; self.editing_rule_index=None
         self.setWindowTitle("Kosa AutoMarket"); self.resize(1240,820); self.setMinimumSize(1000,680)
         self.setStyleSheet(f"""
             QWidget{{background:{BG};color:{TEXT};font-family:Segoe UI}}
