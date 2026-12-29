@@ -162,3 +162,9 @@ Ustalenia:
 - Added unit tests for same-slot success, changed item, changed price, changed title color, and unreadable cards. Live Roblox validation remains the user's task; auto-buy remains opt-in and OFF by default.
 
 - Final card revalidation OCR reads only the candidate's one grid slot instead of all 36 cards, reducing the time between the last screenshot and the listing click while preserving fail-closed behavior.
+
+
+## Dodatkowy przegląd po PR #13 — fokus okna Roblox
+- Wykryto ryzyko: po screen capture kod robił `showNormal()`, `raise_()` i `activateWindow()`, co mogło przejąć fokus z Roblox przed hoverem/kliknięciem kontrolki.
+- Na branchu `fix/preserve-roblox-foreground-during-scan` zmieniono przywracanie okien tak, aby nie wymuszało aktywacji. Okno aplikacji wraca do widoczności, ale Roblox zachowuje pierwszy plan; jawne STOP nadal aktywuje aplikację.
+- Commit: `495ea26a0ddc5d2426ce64683cc5f1ef590b1cac`. Czeka na Python Checks, Windows Build i review.
