@@ -17,6 +17,7 @@ from market_vision import diagnose_desktop, analyse_market_screen
 from market_grid import detect_listing_grid
 from market_enchants import CONFIRMED_ENCHANTS
 from market_history import history_query_matches, write_history_csv
+from market_config import create_settings_backup, validate_settings_backup
 
 DATA=Path(os.environ.get("APPDATA",Path.home()/"AppData"/"Roaming"))/"KosaAutoMarket"
 DATA.mkdir(parents=True,exist_ok=True)
@@ -241,7 +242,14 @@ class App(QMainWindow):
         confirm_note=QLabel("Confirm Delay pozostaje zablokowany do czasu wdrożenia i walidacji bezpiecznego zakupu."); confirm_note.setWordWrap(True); confirm_note.setStyleSheet(f"color:{MUTED}"); tl.addWidget(confirm_note); v.addWidget(timing)
         f,l=self.card(); l.addWidget(QLabel("OCR ENGINE")); self.tesspath=QLineEdit(); self.tesspath.setPlaceholderText("Zostaw puste, jeśli OCR jest dołączony"); l.addWidget(self.tesspath)
         row=QHBoxLayout(); ch=QPushButton("WSKAŻ TESSERACT.EXE"); ch.clicked.connect(self.choose_tess); test=QPushButton("TEST OCR"); test.clicked.connect(self.check_ocr); row.addWidget(ch); row.addWidget(test); l.addLayout(row); self.ocrlabel=QLabel(); l.addWidget(self.ocrlabel); v.addWidget(f)
-        self.sound=QCheckBox("Sygnał przy znalezieniu okazji"); self.sound.setChecked(True); v.addWidget(self.sound); sv=QPushButton("ZAPISZ USTAWIENIA"); sv.clicked.connect(self.save_all); v.addWidget(sv,alignment=Qt.AlignLeft); v.addStretch(); self.tabs.addTab(p,"SETTINGS")
+        self.sound=QCheckBox("Sygnał przy znalezieniu okazji"); self.sound.setChecked(True); v.addWidget(self.sound)
+        profile,pl=self.card(); pl.addWidget(QLabel("BACKUP / RESTORE USTAWIEŃ"))
+        backup_note=QLabel("Kopia zawiera filtry i ustawienia skanera. Nie eksportuje nicku, salda, zgody na przechwytywanie ekranu, ścieżki OCR ani współrzędnych monitora."); backup_note.setWordWrap(True); backup_note.setStyleSheet(f"color:{MUTED}"); pl.addWidget(backup_note)
+        row=QHBoxLayout(); export_cfg=QPushButton("EKSPORTUJ BACKUP JSON"); export_cfg.clicked.connect(self.export_settings_backup); import_cfg=QPushButton("IMPORTUJ BACKUP JSON"); import_cfg.clicked.connect(self.import_settings_backup); row.addWidget(export_cfg); row.addWidget(import_cfg); pl.addLayout(row); v.addWidget(profile)
+        privacy,pr=self.card(); pr.addWidget(QLabel("PRYWATNOŚĆ I KALIBRACJA"))
+        privacy_note=QLabel("Zgoda na analizę pulpitu jest zapamiętywana lokalnie. Możesz ją cofnąć; przy następnym przechwyceniu aplikacja zapyta ponownie. Kalibrację siatki można usunąć, aby wykryć ją od nowa."); privacy_note.setWordWrap(True); privacy_note.setStyleSheet(f"color:{MUTED}"); pr.addWidget(privacy_note)
+        row=QHBoxLayout(); revoke=QPushButton("COFNIJ ZGODĘ NA EKRAN"); revoke.clicked.connect(self.revoke_screen_consent); reset_grid=QPushButton("RESETUJ SIATKĘ RYNKU"); reset_grid.clicked.connect(self.reset_market_grid); row.addWidget(revoke); row.addWidget(reset_grid); pr.addLayout(row); v.addWidget(privacy)
+        sv=QPushButton("ZAPISZ USTAWIENIA"); sv.clicked.connect(self.save_all); v.addWidget(sv,alignment=Qt.AlignLeft); v.addStretch(); self.tabs.addTab(p,"SETTINGS")
     def style_table(self,t):
         t.setAlternatingRowColors(True); t.setSelectionBehavior(QTableWidget.SelectRows); t.setEditTriggers(QTableWidget.NoEditTriggers); t.verticalHeader().hide(); t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     def restore(self):
@@ -275,6 +283,44 @@ class App(QMainWindow):
     def choose_tess(self):
         p,_=QFileDialog.getOpenFileName(self,"Wybierz tesseract.exe","","Program (*.exe)")
         if p:self.tesspath.setText(p); self.check_ocr()
+    def export_settings_backup(self):
+        path,_=QFileDialog.getSaveFileName(self,"Eksport ustawień","KosaAutoMarket-settings.json","JSON (*.json)")
+        if not path:return
+        if not path.lower().endswith(".json"):path += ".json"
+        try:
+            payload=create_settings_backup(self.cfg,self.rules)
+            Path(path).write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8")
+            self.log("Wyeksportowano backup ustawień i filtrów.")
+            QMessageBox.information(self,"Backup zapisany","Ustawienia skanera i Item Registry zostały wyeksportowane.")
+        except Exception as error:QMessageBox.warning(self,"Eksport ustawień",str(error))
+    def import_settings_backup(self):
+        path,_=QFileDialog.getOpenFileName(self,"Import ustawień","","JSON (*.json)")
+        if not path:return
+        try:
+            payload=json.loads(Path(path).read_text(encoding="utf-8"))
+            imported=validate_settings_backup(payload)
+        except Exception as error:
+            QMessageBox.warning(self,"Nieprawidłowy backup",str(error)); return
+        answer=QMessageBox.question(self,"Zastąpić ustawienia?","Import zastąpi obecne filtry i ustawienia skanera. Nick, saldo, zgoda na ekran i kalibracja monitora pozostaną bez zmian. Kontynuować?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        self.rules=imported.pop("rules")
+        self.cfg.update(imported)
+        self.restore(); self.save_all(); self.refresh_tables(); self.overlay.refresh()
+        self.log(f"Zaimportowano backup ustawień: {len(self.rules)} reguł.")
+        QMessageBox.information(self,"Import zakończony",f"Zaimportowano {len(self.rules)} reguł i ustawienia skanera.")
+    def revoke_screen_consent(self):
+        if not self.cfg.get("screen_capture_consent",False):
+            QMessageBox.information(self,"Zgoda na ekran","Zgoda nie jest obecnie zapisana."); return
+        answer=QMessageBox.question(self,"Cofnąć zgodę?","Aplikacja poprosi o zgodę ponownie przed następnym przechwyceniem pulpitu.",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        self.cfg["screen_capture_consent"]=False; self.save_all(); self.log("Użytkownik cofnął zapisaną zgodę na przechwytywanie ekranu.")
+    def reset_market_grid(self):
+        if not self.grid:
+            QMessageBox.information(self,"Kalibracja rynku","Nie ma zapisanej siatki do usunięcia."); return
+        answer=QMessageBox.question(self,"Usunąć kalibrację?","Usunąć zapisane współrzędne siatki rynku? Przy następnym skanowaniu trzeba będzie wykryć ją ponownie lub zaznaczyć ręcznie.",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        self.grid=None; self.cfg.pop("market_grid",None); self.cfg.pop("market_grid_detection",None); self.save_all(); self.grid_status()
+        self.log("Usunięto zapisaną kalibrację siatki rynku.")
     def grid_status(self):
         self.grid_label.setText("SIATKA USTAWIONA" if self.grid else "BRAK SIATKI — auto-detekcja przy START")
         self.grid_label.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:bold")
