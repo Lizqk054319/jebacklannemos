@@ -136,7 +136,7 @@ class App(QMainWindow):
         self.stop=QPushButton("■  STOP"); self.stop.setObjectName("stop"); self.stop.setMinimumHeight(44); self.stop.clicked.connect(self.stop_scan); self.stop.setEnabled(False)
         snap=QPushButton("◉  PODGLĄD EKRANU"); snap.setMinimumHeight(44); snap.clicked.connect(self.preview_screen)
         actions.addWidget(self.start,3); actions.addWidget(self.stop,1); actions.addWidget(snap,2); hl.addLayout(actions)
-        self.progress=QLabel("Gotowy. Otwórz rynek LIFESTEALPVP w Robloxie — skaner spróbuje rozpoznać widok i siatkę 9 × 4."); self.progress.setWordWrap(True); self.progress.setStyleSheet(f"color:{MUTED};padding-top:4px"); hl.addWidget(self.progress)
+        self.progress=QLabel("Po zgodzie na ekran aplikacja automatycznie uruchomi pełną diagnostykę rynku. Item Registry i START odblokują się po zweryfikowaniu tooltipów."); self.progress.setWordWrap(True); self.progress.setStyleSheet(f"color:{MUTED};padding-top:4px"); hl.addWidget(self.progress)
         v.addWidget(hero)
         metrics=QHBoxLayout(); metrics.setSpacing(10)
         m,self.kpi_offers=self.metric_card("WYKRYTE OFERTY",len(self.history)); metrics.addWidget(m)
@@ -156,7 +156,7 @@ class App(QMainWindow):
     def make_scanner(self):
         p=QWidget(); v=QVBoxLayout(p); title=QLabel("SKANOWANIE WIDOCZNEJ STRONY RYNKU"); title.setStyleSheet("font-size:18px;font-weight:900"); v.addWidget(title)
         info=QLabel("Po wykryciu siatki aplikacja odczytuje nazwy i ceny z widocznych kart OCR bez przesuwania kursora. Najechanie na ofertę następuje wyłącznie wtedy, gdy podstawowe filtry pasują, a trzeba zweryfikować enchanty lub naprawy."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
-        diag=QPushButton("① URUCHOM PEŁNĄ DIAGNOSTYKĘ RYNKU"); diag.setObjectName("go"); diag.clicked.connect(self.run_full_market_diagnostic); v.addWidget(diag)
+        diag=QPushButton("① URUCHOM PEŁNĄ DIAGNOSTYKĘ RYNKU"); diag.setObjectName("go"); diag.clicked.connect(lambda: self.run_full_market_diagnostic()); v.addWidget(diag)
         self.diag_status=QLabel("Diagnostyka nieuruchomiona."); self.diag_status.setWordWrap(True); v.addWidget(self.diag_status)
         f,l=self.card(); self.grid_label=QLabel(); l.addWidget(self.grid_label); gridrow=QHBoxLayout()
         auto_grid=QPushButton("① AUTOMATYCZNIE WYKRYJ SIATKĘ 9 × 4"); auto_grid.setObjectName("go"); auto_grid.clicked.connect(self.detect_grid_automatically)
@@ -374,16 +374,23 @@ class App(QMainWindow):
             self.diag_status.setText(message)
             self.diag_status.setStyleSheet(f"color:{GREEN if self.market_ready else RED};font-weight:bold")
 
-    def run_full_market_diagnostic(self):
+    def startup_onboarding(self):
         if not self.ensure_screen_consent():
             return
-        answer = QMessageBox.question(
-            self, "Pełna diagnostyka rynku",
-            "Otwórz rynek LIFESTEALPVP i pozostaw go na wierzchu. Program rozpozna rynek i siatkę 9 × 4, a następnie powoli najedzie na maksymalnie 4 czytelne oferty, aby sprawdzić tooltipy. Nie kliknie żadnej oferty ani przycisku zakupu. Kontynuować?",
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
-        )
-        if answer != QMessageBox.Yes:
+        self.log("Zgoda na ekran aktywna. Rozpoczynam automatyczną diagnostykę rynku; upewnij się, że rynek LIFESTEALPVP jest widoczny.")
+        QTimer.singleShot(650, lambda: self.run_full_market_diagnostic(ask_confirmation=False))
+
+    def run_full_market_diagnostic(self, ask_confirmation=True):
+        if not self.ensure_screen_consent():
             return
+        if ask_confirmation:
+            answer = QMessageBox.question(
+                self, "Pełna diagnostyka rynku",
+                "Otwórz rynek LIFESTEALPVP i pozostaw go na wierzchu. Program rozpozna rynek i siatkę 9 × 4, a następnie powoli najedzie na maksymalnie 4 czytelne oferty, aby sprawdzić tooltipy. Nie kliknie żadnej oferty ani przycisku zakupu. Kontynuować?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+            )
+            if answer != QMessageBox.Yes:
+                return
 
         was_main_visible = self.isVisible()
         was_overlay_visible = self.overlay.isVisible()
@@ -1166,5 +1173,5 @@ def main():
     if sys.platform == 'win32':
         try: ctypes.windll.user32.SetProcessDPIAware()
         except Exception: pass
-    app=QApplication(sys.argv); w=App(); w.show(); QTimer.singleShot(400, w.ensure_screen_consent); sys.exit(app.exec())
+    app=QApplication(sys.argv); w=App(); w.show(); QTimer.singleShot(400, w.startup_onboarding); sys.exit(app.exec())
 if __name__=="__main__":main()
