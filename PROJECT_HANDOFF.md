@@ -231,3 +231,11 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Commity: `404e407` (guard wyłączonego filtra), `8546ab9` (test), `d477d40` (pełniejsza historia ofert).
 - Wymagane: potwierdzić Python Checks i Windows Build dla aktualnego HEAD. Nie wysyłać artefaktu jako finalnego.
 - Priorytet dalszy: niezawodność odczytu ofert/tooltipów i bezpieczny przepływ zakupu; poboczne elementy GUI/overlay pozostawić na koniec.
+
+## Kolejna poprawka priorytetowa — tożsamość ofert w historii (29.12.2026)
+- Historia cen nie może scalać dwóch różnych slotów tylko dlatego, że mają identyczną nazwę i cenę, szczególnie gdy OCR kart nie zna jeszcze sprzedawcy.
+- Dodano `listing_seen_key`: deduplikacja używa teraz stabilnego identyfikatora (sygnatura całej strony, indeks slotu) plus zawartości oferty. Ten sam slot na tej samej stronie nie jest dopisywany ponownie przy kolejnych cyklach, ale dwa identyczne itemy w różnych slotach zachowują się jako dwie próbki.
+- Dodano testy dla identycznych ofert w różnych slotach i stabilnego klucza.
+- Commity: `df69592` (helper), `e25431f` (test), `2e2b0b0` (integracja skanera).
+- Weryfikacja wcześniejszego stanu: Python Checks run `52527844376` — success; Windows Build run `52527844385` — success; artifact `KosaAutoMarket-Windows` istnieje dla commita `14165f5`, ale jest buildem pośrednim i nie jest wydaniem finalnym.
+- Nowszy kod wymaga ponownego uruchomienia obu workflowów i przejrzenia wyników.
