@@ -65,3 +65,10 @@ Po scaleniu PR #7 rozpoczęto branch `feature/market-workflow-ux-hardening`.
 - Overlay: można go przeciągać; pozycja jest zapisywana w settings i przywracana po ponownym uruchomieniu. Usunięto wymuszanie pozycji przy każdym pokazaniu panelu.
 - Item Registry: dodano wyszukiwarkę, edycję po dwukliku i czyszczenie/anulowanie formularza. Naprawiono duplikowanie reguły — kopia zachowuje rzeczywistą nazwę przedmiotu zamiast dodawać sufiks, który uniemożliwiałby dopasowanie.
 - To zmiany źródłowe w trakcie walidacji. Nie są jeszcze scalone ani wydane; nie udostępniać buildów tej gałęzi jako finalnego EXE.
+
+### Dodatkowe testy i poprawki techniczne — 29.12.2026
+- Dodano `market_history.py`: testowalne funkcje wyszukiwania historii i eksportu CSV.
+- Dodano `tests/test_market_history.py`: testy pustego zapytania, wyszukiwania bez rozróżniania wielkości liter, ignorowania None, eksportu polskich znaków i enchantów oraz starych rekordów bez enchantów.
+- Workflow Python Checks i Windows Build kompiluje teraz `market_history.py`; Windows PyInstaller otrzymał jawny hidden-import tego modułu.
+- Zaktualizowano quick-start Windows Build do aktualnego przycisku START SCAN / Overview.
+- Weryfikacja PR #8 trwa; nie scalać przed sukcesem obu workflow.
