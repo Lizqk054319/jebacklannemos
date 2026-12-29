@@ -143,9 +143,25 @@ class App(QMainWindow):
     def log(self,msg): self.logbox.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {msg}")
     def check_ocr(self):
         try:
-            if self.tesspath.text().strip():pytesseract.pytesseract.tesseract_cmd=self.tesspath.text().strip()
-            ver=pytesseract.get_tesseract_version(); self.ocrlabel.setText("OCR GOTOWY • Tesseract "+str(ver)); self.ocrlabel.setStyleSheet(f"color:{GREEN}"); return True
-        except Exception as e:self.ocrlabel.setText("OCR BŁĄD • "+str(e)); self.ocrlabel.setStyleSheet(f"color:{RED}"); return False
+            if self.tesspath.text().strip():
+                pytesseract.pytesseract.tesseract_cmd=self.tesspath.text().strip()
+            ver=pytesseract.get_tesseract_version()
+            languages=set(pytesseract.get_languages(config=""))
+            missing=sorted({"eng","pol"}-languages)
+            if missing:
+                message=("Brak danych językowych OCR: "+", ".join(missing)+
+                         ". Zainstaluj pliki traineddata eng i pol w katalogu tessdata Tesseracta.")
+                self.ocrlabel.setText("OCR NIEKOMPLETNY • brak "+", ".join(missing))
+                self.ocrlabel.setStyleSheet(f"color:{RED}")
+                self.log(message)
+                return False
+            self.ocrlabel.setText("OCR GOTOWY • Tesseract "+str(ver)+" • ENG+POL")
+            self.ocrlabel.setStyleSheet(f"color:{GREEN}")
+            return True
+        except Exception as e:
+            self.ocrlabel.setText("OCR BŁĄD • "+str(e))
+            self.ocrlabel.setStyleSheet(f"color:{RED}")
+            return False
     def choose_tess(self):
         p,_=QFileDialog.getOpenFileName(self,"Wybierz tesseract.exe","","Program (*.exe)")
         if p:self.tesspath.setText(p); self.check_ocr()
