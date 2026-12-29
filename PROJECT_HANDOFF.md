@@ -363,3 +363,12 @@ Eksport ustawień wywołuje `save_all()` przed utworzeniem backupu, aby obejmowa
 - Latest main HEAD: `7dffd1486d4b83ab01f38e33f90d068da3f67922`. Python Checks run `52557513679` and Windows Build run `52557513618` are running; do not call this head verified until both succeed.
 - Important: this is authorization logic only. No code currently clicks the market listing or green confirm control, and no purchase is executed. Inventory verification exists as a tested read-only two-frame helper but is not wired into a transaction. NPC return automation is also not wired.
 - Real market validation still needs a diagnostic screenshot from the user's Roblox session.
+
+## Auto-buy integration checkpoint — 29.12.2026
+- `main.py` imports and uses `authorize_purchase` from `market_purchase_flow.py` in the actual scan path.
+- New Settings opt-in checkbox `WŁĄCZ AUTOMATYCZNY ZAKUP`; default is OFF and persisted locally. Confirm Delay slider is enabled only while the explicit opt-in is on.
+- For a candidate, the scanner re-hovers the card and requires tooltip OCR confidence >= 85%, a parsed item and price, a recognized seller, and `tooltip_matches_card` agreement. It then requires `matches_rule` against a candidate rule.
+- It clicks the listing only after tooltip verification, captures the confirmation dialog twice with matching desktop origin and dimensions, and calls the existing fail-closed authorization gate. That gate checks explicit opt-in, exact expected item, card/tooltip price agreement, seller, all rule filters, stable dialog confidence, green confirm, and red back with green on the left.
+- If authorization fails, it does not click confirm and stops scanning. If authorization passes, it waits Confirm Delay, clicks only the detected green control, then stops scanning after one transaction.
+- After confirmation, user is asked to open the Roblox inventory manually and return to the app. The app captures two frames and calls `analyse_inventory_stable`; only an exact item seen in both frames is added to the purchase ledger. If verification fails or is skipped, no purchase is recorded as successful.
+- Important remaining limits: no automated inventory-key press (game controls not assumed), no automatic NPC return, no repeated purchase loop, and no validation against a real Roblox screenshot yet. Auto-buy remains opt-in and should be tested manually with a low-value item first.
