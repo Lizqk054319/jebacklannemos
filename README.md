@@ -84,3 +84,10 @@ Po potwierdzeniu zakupu w dwóch klatkach ekwipunku aplikacja pyta, czy wznowić
 - Zmierzyć czy po zakupie przedmiot da się stabilnie rozpoznać w ekwipunku przez jego tooltip. Bez tego program nie dopisze zakupu do rejestru.
 - Automatyczny powrót do NPC nadal nie istnieje. Aktualnie powrót jest prowadzony ręcznie z ponowną walidacją ekranu; do automatyzacji potrzebne są rzeczywiste zrzuty NPC, jego położenie/rozpoznawalny wygląd i potwierdzony klawisz interakcji.
 - Dopiero po powyższych testach można bezpiecznie rozważyć pętlę wielu zakupów bez ręcznego potwierdzania każdego powrotu.
+
+
+## Calibrated NPC return after a verified purchase
+
+The optional automatic NPC return setting is OFF by default. In Settings, choose the NPC interaction point from a screenshot of the normal Roblox world view (click the NPC that opens the market), then enable the option. After a purchase has been confirmed in two inventory captures, close the inventory and confirm the return prompt. The app hides its own windows, clicks the saved point at most once, and requires two consecutive OCR captures that both recognize the market with unchanged desktop dimensions and monitor origin before resuming the scanner. A changed resolution/monitor origin blocks the click. If market recognition fails, the app does not retry the click or restart scanning.
+
+This automates the NPC interaction/reopening step only; it does not navigate the avatar through the game world or move the camera. The player must still be standing at the NPC with the calibrated view unchanged. The live game cycle must be tested by the player before relying on auto-buy.
