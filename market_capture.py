@@ -42,3 +42,9 @@ def ocr_image(image,language="eng+pol"):
     image=ImageEnhance.Sharpness(image).enhance(1.5)
     image=image.resize((image.width*2,image.height*2))
     return pytesseract.image_to_string(image,lang=language,config="--psm 6")
+
+
+def missing_ocr_languages(installed, required=("eng", "pol")):
+    """Return required Tesseract language packs that are not installed."""
+    available = {str(language).strip() for language in installed}
+    return tuple(language for language in required if language not in available)
