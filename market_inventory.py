@@ -66,3 +66,39 @@ def verify_inventory_words(words: list[ScreenWord], expected_item: str) -> Inven
 def analyse_inventory_screen(image: Image.Image, expected_item: str,
                              language: str = "eng+pol") -> InventoryVerification:
     return verify_inventory_words(read_screen_words(image, language), expected_item)
+
+
+@dataclass(frozen=True)
+class StableInventoryVerification:
+    """Two-frame evidence that an expected item is visible in the inventory."""
+    item_found: bool
+    expected_item: str
+    first: InventoryVerification
+    second: InventoryVerification
+    reason: str
+
+
+def analyse_inventory_stable(first_image: Image.Image, second_image: Image.Image,
+                             expected_item: str,
+                             language: str = "eng+pol") -> StableInventoryVerification:
+    """Require the same exact item name in two consecutive, same-sized captures.
+
+    This is still observational evidence only. It does not click, infer that a
+    transaction happened, or authorize a purchase action.
+    """
+    first = analyse_inventory_screen(first_image, expected_item, language)
+    second = analyse_inventory_screen(second_image, expected_item, language)
+    if first_image.size != second_image.size:
+        return StableInventoryVerification(False, expected_item, first, second,
+            "Rozmiar kolejnych zrzutów ekranu jest różny; wynik odrzucono.")
+    if not first.inventory_detected or not second.inventory_detected:
+        return StableInventoryVerification(False, expected_item, first, second,
+            "Ekwipunek nie został jednoznacznie wykryty na obu kolejnych zrzutach.")
+    if not first.item_found or not second.item_found:
+        return StableInventoryVerification(False, expected_item, first, second,
+            "Dokładna nazwa przedmiotu nie została odczytana na obu kolejnych zrzutach.")
+    if first.matched_words != second.matched_words:
+        return StableInventoryVerification(False, expected_item, first, second,
+            "Odczyt nazwy przedmiotu różni się między zrzutami.")
+    return StableInventoryVerification(True, expected_item, first, second,
+        "Ekwipunek i dokładna nazwa przedmiotu zostały potwierdzone w dwóch kolejnych zrzutach.")
