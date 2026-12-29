@@ -50,6 +50,7 @@ class Listing:
     stats: list[str] = field(default_factory=list)
     raw_text: str = ""
     name_color: str = "unknown"
+    observed_at: str = ""
 
 
 def parse_tooltip(text: str) -> Listing:
@@ -168,13 +169,23 @@ def comparable_key(listing: Listing) -> tuple:
 
 
 def price_summary(listings: Iterable[Listing]) -> dict:
-    """Median and spread for listings with the same item/enchant/repair signature."""
-    groups: dict[tuple, list[float]] = {}
+    """Median, spread and sample freshness for comparable listings."""
+    groups: dict[tuple, list[tuple[float, str]]] = {}
     for item in listings:
         if item.price is not None and item.item:
-            groups.setdefault(comparable_key(item), []).append(item.price)
-    return {
-        key: {"count": len(values), "median": median(values),
-              "minimum": min(values), "maximum": max(values)}
-        for key, values in groups.items()
-    }
+            groups.setdefault(comparable_key(item), []).append(
+                (float(item.price), item.observed_at or "")
+            )
+    summaries = {}
+    for key, samples in groups.items():
+        prices = [price for price, _ in samples]
+        timestamps = sorted(timestamp for _, timestamp in samples if timestamp)
+        summaries[key] = {
+            "count": len(prices),
+            "median": median(prices),
+            "minimum": min(prices),
+            "maximum": max(prices),
+            "newest_sample": timestamps[-1] if timestamps else "",
+            "oldest_sample": timestamps[0] if timestamps else "",
+        }
+    return summaries
