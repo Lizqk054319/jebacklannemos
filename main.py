@@ -676,11 +676,12 @@ class App(QMainWindow):
             if card.item and card.price is not None:
                 candidates=self._basic_candidate_rules(card.item, card.price, card.title_color)
                 needs_details=any(r.get("enchants") or r.get("min_repairs") is not None or r.get("max_repairs") is not None for r in candidates)
+                # Record every readable card for market-price history, not only
+                # cards that already pass a user's buying filter. Detailed filters
+                # still require a matching tooltip; a card-only record cannot satisfy
+                # enchantment or repair requirements.
                 listing=Listing(item=card.item, price=card.price, raw_text=card.raw_text, name_color=card.title_color)
                 if candidates and needs_details:
-                    # Do not let a failed or unrelated tooltip OCR fall back to
-                    # the card-only record for rules that require enchant/repair data.
-                    listing=None
                     x=self.grid.left+int((i%cols+.5)*self.grid.width/cols)
                     y=self.grid.top+int((i//cols+.5)*self.grid.height/self.rows.value())
                     pyautogui.moveTo(x,y,duration=.08)
@@ -690,9 +691,8 @@ class App(QMainWindow):
                         tooltip.name_color=card.title_color
                         listing=tooltip
                     else:
-                        self.log(f"Karta {i+1}: tooltip nie pasuje do nazwy/ceny karty albo jest nieczytelny — pominięto.")
-                if candidates and listing is not None:
-                    self.process_listing(listing)
+                        self.log(f"Karta {i+1}: tooltip nie pasuje do nazwy/ceny karty albo jest nieczytelny — zapisano tylko nazwę i cenę karty; filtry szczegółowe nie przejdą.")
+                self.process_listing(listing)
             elif i==0 or (i+1)%9==0:
                 self.log(f"Karta {i+1}: OCR nie odczytał jednocześnie nazwy i ceny; bez hovera pominięto.")
         except Exception as e:
