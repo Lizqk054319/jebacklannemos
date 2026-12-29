@@ -105,7 +105,7 @@ class App(QMainWindow):
     def make_filters(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DODAJ FILTR"))
         row=QHBoxLayout(); self.item=QLineEdit(); self.item.setPlaceholderText("Np. Diamond Helmet"); self.limit=QDoubleSpinBox(); self.limit.setRange(0,999999999); self.limit.setValue(5000); self.limit.setPrefix("$ "); row.addWidget(self.item,3); row.addWidget(self.limit,1); l.addLayout(row)
-        self.enchants=QLineEdit(); self.enchants.setPlaceholderText("Wymagane księgi, oddziel przecinkami"); l.addWidget(self.enchants)
+        enchantrow=QHBoxLayout(); enchantrow.addWidget(QLabel("Enchanty:")); self.enchant_mode=QComboBox(); self.enchant_mode.addItem("Dowolne","any"); self.enchant_mode.addItem("Bez enchantów","none"); self.enchant_mode.addItem("Wymagane wybrane","required"); enchantrow.addWidget(self.enchant_mode); l.addLayout(enchantrow); self.enchants=QLineEdit(); self.enchants.setPlaceholderText("Wymagane księgi, oddziel przecinkami"); l.addWidget(self.enchants)
         enchant_names=[x.display_name for x in CONFIRMED_ENCHANTS]
         completer=QCompleter(enchant_names,self.enchants); completer.setCaseSensitivity(Qt.CaseInsensitive); completer.setFilterMode(Qt.MatchContains)
         self.enchants.setCompleter(completer)
@@ -675,7 +675,7 @@ class App(QMainWindow):
             self.progress.setText(f"Karta {i+1}/{total} • {card.item or 'brak nazwy'} • {card.price if card.price is not None else 'brak ceny'}")
             if card.item and card.price is not None:
                 candidates=self._basic_candidate_rules(card.item, card.price, card.title_color)
-                needs_details=any(r.get("enchants") or r.get("min_repairs") is not None or r.get("max_repairs") is not None for r in candidates)
+                needs_details=any(r.get("enchant_mode","required" if r.get("enchants") else "any") != "any" or r.get("enchants") or r.get("min_repairs") is not None or r.get("max_repairs") is not None for r in candidates)
                 # Record every readable card for market-price history, not only
                 # cards that already pass a user's buying filter. Detailed filters
                 # still require a matching tooltip; a card-only record cannot satisfy
@@ -714,7 +714,7 @@ class App(QMainWindow):
     def add_rule(self):
         name=self.item.text().strip()
         if not name:QMessageBox.warning(self,"Filtr","Wpisz nazwę przedmiotu."); return
-        self.rules.append({"item":name,"limit":self.limit.value(),"enchants":[x.strip() for x in self.enchants.text().split(",") if x.strip()],"min_repairs":self.minrep.value() if self.minrep_enabled.isChecked() else None,"max_repairs":self.maxrep.value() if self.maxrep_enabled.isChecked() else None,"exact_name":self.exact_name.isChecked(),"ignore_named":self.ignore_named.isChecked(),"name_color":self.name_color.currentData() or None,"enabled":True}); self.item.clear(); self.enchants.clear(); self.save_all(); self.refresh_tables()
+        self.rules.append({"item":name,"limit":self.limit.value(),"enchants":[x.strip() for x in self.enchants.text().split(",") if x.strip()],"enchant_mode":self.enchant_mode.currentData(),"min_repairs":self.minrep.value() if self.minrep_enabled.isChecked() else None,"max_repairs":self.maxrep.value() if self.maxrep_enabled.isChecked() else None,"exact_name":self.exact_name.isChecked(),"ignore_named":self.ignore_named.isChecked(),"name_color":self.name_color.currentData() or None,"enabled":True}); self.item.clear(); self.enchants.clear(); self.save_all(); self.refresh_tables()
     def remove_rule(self):
         r=self.rules_table.currentRow()
         if r>=0:self.rules.pop(r); self.save_all(); self.refresh_tables()
@@ -731,7 +731,7 @@ class App(QMainWindow):
     def refresh_tables(self):
         self.rules_table.setRowCount(0)
         for r in self.rules:
-            i=self.rules_table.rowCount(); self.rules_table.insertRow(i); vals=[r.get("item",""),r.get("limit",""),", ".join(r.get("enchants",[])),f"{r.get('min_repairs') if r.get('min_repairs') is not None else '—'}–{r.get('max_repairs') if r.get('max_repairs') is not None else '—'}","DOKŁADNA" if r.get("exact_name") else ("IGNORUJ" if r.get("ignore_named",True) else "DOWOLNA"),r.get("name_color") or "—","TAK" if r.get("enabled",True) else "NIE"]
+            i=self.rules_table.rowCount(); self.rules_table.insertRow(i); vals=[r.get("item",""),r.get("limit",""),", ".join(r.get("enchants",[])) + " [" + {"any":"DOWOLNE","none":"BRAK","required":"WYMAGANE"}.get(r.get("enchant_mode","required" if r.get("enchants") else "any"),"DOWOLNE") + "]",f"{r.get('min_repairs') if r.get('min_repairs') is not None else '—'}–{r.get('max_repairs') if r.get('max_repairs') is not None else '—'}","DOKŁADNA" if r.get("exact_name") else ("IGNORUJ" if r.get("ignore_named",True) else "DOWOLNA"),r.get("name_color") or "—","TAK" if r.get("enabled",True) else "NIE"]
             for c,x in enumerate(vals):self.rules_table.setItem(i,c,QTableWidgetItem(str(x)))
         self.histtable.setRowCount(0)
         for r in reversed(self.history[-500:]):
