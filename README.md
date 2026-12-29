@@ -49,7 +49,7 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 
 GitHub Actions builds the Windows executable and bundles Tesseract OCR plus the Polish `pol.traineddata` language pack. The artifact is named `KosaAutoMarket-Windows`. The build verifies that Tesseract reports both `eng` and `pol` before packaging.
 
-The test suite includes `tests/test_market_history.py` for history search and CSV export, including Unicode and legacy records with missing enchantment metadata.
+The test suite includes `tests/test_market_config.py` for versioned settings backups, invalid ranges and privacy exclusions, plus `tests/test_market_history.py` for history search and CSV export, including Unicode and legacy records with missing enchantment metadata.
 
 Run unit tests:
 ```bash
