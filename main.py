@@ -1,5 +1,5 @@
 from __future__ import annotations
-import ctypes,json,os,sys,time
+import csv,ctypes,json,os,sys,time
 from pathlib import Path
 import pyautogui,pytesseract
 from PIL import ImageDraw
@@ -47,11 +47,22 @@ class Picker(QWidget):
 
 class Overlay(QWidget):
     def __init__(self,app):
-        super().__init__(); self.app=app; self.setWindowFlags(Qt.WindowStaysOnTopHint|Qt.Tool|Qt.FramelessWindowHint); self.setFixedWidth(255)
+        super().__init__(); self.app=app; self.drag_offset=None
+        self.setWindowFlags(Qt.WindowStaysOnTopHint|Qt.Tool|Qt.FramelessWindowHint); self.setFixedWidth(255)
         self.setStyleSheet(f"QWidget{{background:#171020;color:{TEXT};border:1px solid {PURPLE};border-radius:10px;font-family:Segoe UI}} QLabel{{padding:4px;border:0}} QPushButton{{background:#4b1f31;color:white;padding:7px;border:1px solid {RED};border-radius:6px}}")
-        v=QVBoxLayout(self); self.info=QLabel(); self.info.setWordWrap(True); v.addWidget(self.info); b=QPushButton("STOP"); b.clicked.connect(app.stop_all); v.addWidget(b); self.refresh()
+        v=QVBoxLayout(self); self.info=QLabel(); self.info.setWordWrap(True); v.addWidget(self.info); b=QPushButton("STOP"); b.clicked.connect(app.stop_all); v.addWidget(b)
+        saved=app.cfg.get("overlay_position")
+        position=saved if isinstance(saved,(list,tuple)) and len(saved)==2 else (max(10,pyautogui.size().width-275),70)
+        self.move(int(position[0]),int(position[1])); self.refresh()
+    def mousePressEvent(self,event):
+        if event.button()==Qt.LeftButton:self.drag_offset=event.globalPosition().toPoint()-self.frameGeometry().topLeft()
+    def mouseMoveEvent(self,event):
+        if self.drag_offset is not None and event.buttons() & Qt.LeftButton:self.move(event.globalPosition().toPoint()-self.drag_offset)
+    def mouseReleaseEvent(self,event):
+        if self.drag_offset is not None:
+            self.drag_offset=None; self.app.cfg["overlay_position"]=[self.x(),self.y()]; self.app.save_all()
     def refresh(self):
-        self.info.setText(f"KOSA • LIVE\nRoblox: {self.app.nick.text() or '—'}\nSaldo: {self.app.balance.text() or '—'}\nKupione: {len(self.app.buys)}\nBilans: {self.app.pnl.text() or '—'}\nTryb: {'ODŚWIEŻANIE' if self.app.refresh_running else 'SKANOWANIE' if self.app.running else 'STOP'}")
+        self.info.setText(f"KOSA • LIVE\\nRoblox: {self.app.nick.text() or '—'}\\nSaldo: {self.app.balance.text() or '—'}\\nKupione: {len(self.app.buys)}\\nBilans: {self.app.pnl.text() or '—'}\\nTryb: {'ODŚWIEŻANIE' if self.app.refresh_running else 'SKANOWANIE' if self.app.running else 'STOP'}")
 
 class App(QMainWindow):
     def __init__(self):
@@ -188,14 +199,22 @@ class App(QMainWindow):
         note=QLabel("Nick i saldo wpisujesz ręcznie. Program nie loguje się na konto Roblox. Zakupy dopisujesz po potwierdzeniu w grze."); note.setWordWrap(True); note.setStyleSheet(f"color:{MUTED}"); l.addWidget(note)
         form=QFormLayout(); self.nick=QLineEdit(); self.nick.setPlaceholderText("Nick Roblox"); self.balance=QLineEdit(); self.balance.setPlaceholderText("Np. 125.4k"); self.pnl=QLineEdit(); self.pnl.setPlaceholderText("Np. +12 500"); form.addRow("Nick",self.nick); form.addRow("Saldo",self.balance); form.addRow("Bilans",self.pnl); l.addLayout(form)
         row=QHBoxLayout(); sv=QPushButton("ZAPISZ"); sv.clicked.connect(self.save_all); ov=QPushButton("POKAŻ / UKRYJ OVERLAY"); ov.clicked.connect(self.toggle_overlay); row.addWidget(sv); row.addWidget(ov); l.addLayout(row); v.addWidget(f)
-        f2,l2=self.card(); l2.addWidget(QLabel("DODAJ KUPIONY PRZEDMIOT")); row=QHBoxLayout(); self.buyname=QLineEdit(); self.buyname.setPlaceholderText("Nazwa przedmiotu"); self.buyprice=QDoubleSpinBox(); self.buyprice.setRange(0,999999999); self.buyprice.setPrefix("$ "); add=QPushButton("DODAJ"); add.clicked.connect(self.add_buy); row.addWidget(self.buyname,3); row.addWidget(self.buyprice,1); row.addWidget(add); l2.addLayout(row)
-        self.buytable=QTableWidget(0,3); self.buytable.setHorizontalHeaderLabels(["PRZEDMIOT","CENA","DATA"]); self.style_table(self.buytable); l2.addWidget(self.buytable); v.addWidget(f2,1); self.tabs.addTab(p,"Konto / overlay")
+        f2,l2=self.card(); l2.addWidget(QLabel("RĘCZNY REJESTR ZAKUPÓW")); note2=QLabel("To lokalny rejestr wpisów — nie oznacza automatycznie potwierdzonej transakcji w Robloxie."); note2.setWordWrap(True); note2.setStyleSheet(f"color:{MUTED}"); l2.addWidget(note2)
+        row=QHBoxLayout(); self.buyname=QLineEdit(); self.buyname.setPlaceholderText("Nazwa przedmiotu"); self.buyprice=QDoubleSpinBox(); self.buyprice.setRange(0,999999999); self.buyprice.setPrefix("$ "); add=QPushButton("DODAJ WPIS"); add.clicked.connect(self.add_buy); row.addWidget(self.buyname,3); row.addWidget(self.buyprice,1); row.addWidget(add); l2.addLayout(row)
+        self.buytable=QTableWidget(0,3); self.buytable.setHorizontalHeaderLabels(["PRZEDMIOT","CENA","DATA"]); self.style_table(self.buytable); l2.addWidget(self.buytable)
+        row=QHBoxLayout(); remove=QPushButton("USUŃ ZAZNACZONY"); remove.clicked.connect(self.remove_buy); clear=QPushButton("WYCZYŚĆ REJESTR"); clear.clicked.connect(self.clear_buys); row.addWidget(remove); row.addWidget(clear); row.addStretch(); l2.addLayout(row)
+        v.addWidget(f2,1); self.tabs.addTab(p,"Konto / overlay")
     def make_history(self):
-        p=QWidget(); v=QVBoxLayout(p)
+        p=QWidget(); v=QVBoxLayout(p); v.setContentsMargins(18,16,18,16); v.setSpacing(10)
+        head=QHBoxLayout(); title=QLabel("MARKET INTELLIGENCE / HISTORIA I CENY"); title.setObjectName("eyebrow"); head.addWidget(title); head.addStretch()
+        self.history_count=QLabel("0 zapisanych obserwacji"); self.history_count.setStyleSheet(f"color:{MUTED};font-weight:700"); head.addWidget(self.history_count); v.addLayout(head)
+        tools=QHBoxLayout(); self.history_search=QLineEdit(); self.history_search.setPlaceholderText("Szukaj po nazwie, sprzedawcy, enchantach lub kolorze…"); self.history_search.textChanged.connect(self.filter_history)
+        export=QPushButton("EKSPORT CSV"); export.clicked.connect(self.export_history_csv); clear=QPushButton("WYCZYŚĆ HISTORIĘ"); clear.clicked.connect(self.clear_history)
+        tools.addWidget(self.history_search,4); tools.addWidget(export); tools.addWidget(clear); v.addLayout(tools)
         v.addWidget(QLabel("HISTORIA WYKRYTYCH OFERT"))
         self.histtable=QTableWidget(0,8); self.histtable.setHorizontalHeaderLabels(["CZAS","PRZEDMIOT","CENA","SPRZEDAWCA","ENCHANTY","NAPRAWY","KOLOR","WYGASA"]); self.style_table(self.histtable); v.addWidget(self.histtable,3)
         v.addWidget(QLabel("ANALIZA CEN • MEDIANA I ROZRZUT"))
-        self.pricetable=QTableWidget(0,8); self.pricetable.setHorizontalHeaderLabels(["PRZEDMIOT","ENCHANTY","NAPRAWY","KOLOR","PRÓBKI","MEDIANA","MIN–MAX","NAJNOWSZA PRÓBKA"]); self.style_table(self.pricetable); v.addWidget(self.pricetable,2)
+        self.pricetable=QTableWidget(0,9); self.pricetable.setHorizontalHeaderLabels(["PRZEDMIOT","ENCHANTY","NAPRAWY","KOLOR","PRÓBKI","MEDIANA","MIN–MAX","NAJNOWSZA","NAJSTARSZA"]); self.style_table(self.pricetable); v.addWidget(self.pricetable,2)
         self.tabs.addTab(p,"Historia / ceny")
     def make_settings(self):
         p=QWidget(); v=QVBoxLayout(p); v.setContentsMargins(22,18,22,18); v.setSpacing(14)
@@ -532,7 +551,7 @@ class App(QMainWindow):
             self.refresh_signature_before=baseline
             self.refresh_running=True; self.refresh_start_btn.setEnabled(False); self.refresh_stop_btn.setEnabled(True)
             self.refresh_status.setText("● ODŚWIEŻANIE AKTYWNE"); self.refresh_status.setStyleSheet(f"color:{GREEN};font-weight:bold")
-            self.log("Uruchomiono odświeżanie stron."); self.overlay.refresh(); self.overlay.show(); self.overlay.move(max(10,pyautogui.size().width-275),70); self.hide(); self.refresh_page_step()
+            self.log("Uruchomiono odświeżanie stron."); self.overlay.refresh(); self.overlay.show(); self.hide(); self.refresh_page_step()
         except Exception as e: QMessageBox.warning(self,"Odświeżanie",str(e))
     def refresh_page_step(self):
         if not self.refresh_running: return
@@ -631,7 +650,7 @@ class App(QMainWindow):
         # a previous run would silently suppress every previously scanned slot.
         self.seen.clear()
         self.running=True; self.index=0; self.scanned=0; self.scan_cycles=1; self.card_results=None; self.start.setEnabled(False); self.stop.setEnabled(True); self.status.setText("● SKANOWANIE"); self.status.setStyleSheet(f"color:{GREEN};font-weight:bold")
-        self.overlay.refresh(); self.overlay.show(); self.overlay.move(max(10,pyautogui.size().width-275),70); self.hide()
+        self.overlay.refresh(); self.overlay.show(); self.hide()
         self.move_to_slot(0)
         self.timer.start(max(500,int(self.delay.value()*1000)))
     def stop_scan(self):
@@ -851,8 +870,51 @@ class App(QMainWindow):
         r=self.rules_table.currentRow()
         if r>=0:self.rules[r]["enabled"]=not self.rules[r].get("enabled",True); self.save_all(); self.refresh_tables()
     def add_buy(self):
-        if not self.buyname.text().strip():return
-        self.buys.append({"item":self.buyname.text().strip(),"price":self.buyprice.value(),"time":time.strftime("%Y-%m-%d %H:%M")}); write(BUYS,self.buys); self.buyname.clear(); self.refresh_tables(); self.overlay.refresh()
+        name=self.buyname.text().strip()
+        if not name:
+            QMessageBox.warning(self,"Rejestr zakupów","Wpisz nazwę przedmiotu."); return
+        self.buys.append({"item":name,"price":self.buyprice.value(),"time":time.strftime("%Y-%m-%d %H:%M")})
+        write(BUYS,self.buys); self.buyname.clear(); self.refresh_tables(); self.overlay.refresh(); self.log(f"Dodano ręczny wpis zakupu: {name}.")
+    def remove_buy(self):
+        row=self.buytable.currentRow()
+        if row<0:return
+        visible=list(reversed(self.buys[-200:]))
+        if row>=len(visible):return
+        target=visible[row]
+        try:self.buys.remove(target)
+        except ValueError:return
+        write(BUYS,self.buys); self.refresh_tables(); self.overlay.refresh()
+    def clear_buys(self):
+        if not self.buys:return
+        answer=QMessageBox.question(self,"Wyczyścić rejestr?","Usunąć wszystkie ręczne wpisy zakupów?",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        self.buys=[]; write(BUYS,self.buys); self.refresh_tables(); self.overlay.refresh()
+    def filter_history(self,text=None):
+        query=(self.history_search.text() if text is None else text).strip().casefold()
+        for table in (self.histtable,self.pricetable):
+            for row in range(table.rowCount()):
+                values=[table.item(row,col).text() for col in range(table.columnCount()) if table.item(row,col)]
+                table.setRowHidden(row,bool(query) and query not in " ".join(values).casefold())
+    def export_history_csv(self):
+        if not self.history:
+            QMessageBox.information(self,"Eksport historii","Historia jest pusta."); return
+        path,_=QFileDialog.getSaveFileName(self,"Eksport historii ofert","KosaAutoMarket-history.csv","CSV (*.csv)")
+        if not path:return
+        if not path.lower().endswith(".csv"):path += ".csv"
+        fields=["time","item","price","seller","enchants","repairs","expires","name_color","raw_text"]
+        try:
+            with open(path,"w",newline="",encoding="utf-8-sig") as handle:
+                writer=csv.DictWriter(handle,fieldnames=fields,extrasaction="ignore"); writer.writeheader()
+                for record in self.history:
+                    row=dict(record); row["enchants"]=", ".join(record.get("enchants",[])); writer.writerow(row)
+            self.log(f"Wyeksportowano {len(self.history)} obserwacji do CSV.")
+            QMessageBox.information(self,"Eksport zakończony",f"Zapisano {len(self.history)} rekordów.")
+        except Exception as error:QMessageBox.warning(self,"Eksport nieudany",str(error))
+    def clear_history(self):
+        if not self.history:return
+        answer=QMessageBox.question(self,"Wyczyścić historię?","Usunąć wszystkie zapisane obserwacje ofert i dane do analizy cen? Tej operacji nie można cofnąć.",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer!=QMessageBox.Yes:return
+        self.history=[]; write(HIST,self.history); self.refresh_tables(); self.log("Wyczyszczono historię ofert.")
     def toggle_overlay(self):
         self.save_all()
         if self.overlay.isVisible():self.overlay.hide()
@@ -876,8 +938,10 @@ class App(QMainWindow):
         for key,summary in sorted(price_summary(price_items).items(),key=lambda item:item[0][0]):
             i=self.pricetable.rowCount(); self.pricetable.insertRow(i)
             item_name,enchants,repairs,color=key
-            vals=[item_name,", ".join(enchants),repairs if repairs is not None else "—",color,summary["count"],f'{summary["median"]:g}',f'{summary["minimum"]:g}–{summary["maximum"]:g}',summary["newest_sample"] or "—"]
+            vals=[item_name,", ".join(enchants),repairs if repairs is not None else "—",color,summary["count"],f'{summary["median"]:g}',f'{summary["minimum"]:g}–{summary["maximum"]:g}',summary["newest_sample"] or "—",summary["oldest_sample"] or "—"]
             for col,value in enumerate(vals):self.pricetable.setItem(i,col,QTableWidgetItem(str(value)))
+        if hasattr(self,"history_count"):self.history_count.setText(f"{len(self.history)} zapisanych obserwacji • {self.histtable.rowCount()} widocznych")
+        if hasattr(self,"history_search"):self.filter_history()
         self.buytable.setRowCount(0)
         for r in reversed(self.buys[-200:]):
             i=self.buytable.rowCount(); self.buytable.insertRow(i)
