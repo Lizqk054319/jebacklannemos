@@ -6,7 +6,7 @@ from PIL import ImageDraw
 from PySide6.QtCore import Qt,QTimer,QRect,QPoint
 from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
-from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image
+from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image,missing_ocr_languages
 from market_navigation import detect_navigation_buttons, detect_market_navigation
 from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card
 from market_cards import read_visible_cards, page_signature, page_change_observed, page_return_observed
@@ -147,7 +147,7 @@ class App(QMainWindow):
                 pytesseract.pytesseract.tesseract_cmd=self.tesspath.text().strip()
             ver=pytesseract.get_tesseract_version()
             languages=set(pytesseract.get_languages(config=""))
-            missing=sorted({"eng","pol"}-languages)
+            missing=missing_ocr_languages(languages)
             if missing:
                 message=("Brak danych językowych OCR: "+", ".join(missing)+
                          ". Zainstaluj pliki traineddata eng i pol w katalogu tessdata Tesseracta.")
