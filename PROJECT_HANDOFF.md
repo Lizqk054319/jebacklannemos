@@ -282,3 +282,44 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Diagnostyczny przycisk w GUI wykonuje teraz dwa odczyty oddzielone krótkim odstępem i odrzuca wynik, jeśli zmieniła się pozycja przechwytywanego pulpitu.
 - Dodano testy dla braku itemu w drugim kadrze, zgodnego odczytu, rozbieżnych tokenów i zmiany rozmiaru zrzutu.
 - To nadal diagnostyka tylko do odczytu. Nie jest to automatyczna weryfikacja po zakupie, bo automatyczne kliknięcie zakupu i pełny przepływ transakcyjny pozostają nieaktywne.
+
+## Zapis rozmowy i postępu — 29.12.2026, sesja GUI / pełnego zakresu
+
+### Żądanie użytkownika
+Użytkownik polecił kontynuować projekt całościowo, nie tylko najważniejsze moduły: dopracować GUI i pozostałe elementy aplikacji oraz zapisać rozmowę. Nadal obowiązują wcześniejsze warunki:
+- nie wysyłać pośrednich/testowych EXE;
+- finalny Windows EXE dopiero po ukończeniu całego uzgodnionego zakresu i testach;
+- nie deklarować gotowości funkcji bez weryfikacji;
+- pracować bezpośrednio w repozytorium i aktualizować ten plik jako trwały handoff;
+- używać wyłącznie zwykłych, widocznych interakcji UI Roblox; bez pamięci procesu, wstrzykiwania kodu, ukrytych RemoteEvents i obchodzenia zabezpieczeń.
+
+### Zweryfikowany stan PR #6
+- PR #6 „Require stable two-frame inventory verification” został scalony do `main` metodą squash.
+- Head PR przed scaleniem: `d45c0d6abed93ebcc0ac68d53ba96051e5e7ff29`.
+- Merge commit: `1268fc1211b2d8e76d48b95d75ea2c171073f161`.
+- Windows Build dla PR #6, run `52539712115`: completed / success. Wszystkie kroki, w tym testy, PyInstaller, instrukcja i upload artifact, zakończone sukcesem.
+- Artifact kontrolny `KosaAutoMarket-Windows`, ID `18151623088`, 369,026,257 bajtów. To build walidacyjny PR, NIE finalne wydanie. Nie wysyłać go użytkownikowi jako gotowego programu.
+- Weryfikacja inventory wciąż jest tylko diagnostyczna/read-only; nie jest podłączona do automatycznej transakcji.
+
+### Przebudowa GUI — gałąź robocza
+- Utworzono branch `feature/gui-command-center-redesign` z `main`.
+- Commit `782f6dd75dd276baed312526f2442f04548c7f25`: przebudowa głównego okna w kierunku nowoczesnego, ciemnego panelu sterowania.
+- `main.py`: odświeżono paletę i style kontrolek, wprowadzono lewą nawigację zakładek, nowy nagłówek CONTROL CENTER, hero panel z START SCAN / STOP / PODGLĄD EKRANU, cztery KPI (wykryte oferty, aktywne filtry, zapisane zakupy, grupy cen), podgląd pulpitu i LIVE ACTIVITY. Dodano aktualizację KPI po odświeżeniu tabel oraz czytelniejszy status OCR/siatki.
+- `README.md` zaktualizowany w commicie `4d7c61672f9f3b4a97c6ef0f90d6776f47b2027f`, opisuje nowy układ GUI i aktualny przycisk START SCAN.
+- Ta zmiana jest pierwszym etapem redesignu, nie pełnym zakończeniem wszystkich prac GUI. Należy sprawdzić build/testy, poprawić ewentualne regresje, a następnie dopracować poszczególne widoki: Item Registry/filtry, scanner, historia cen, konto/overlay i ustawienia. Warto rozdzielić dodawanie/edycję reguł od listy aktywnych BUYING/SELLING, jeśli można zachować kompatybilność istniejącego formatu settings.json.
+- Po zakończeniu walidacji branch powinien trafić do PR, a nie być scalany bez sprawdzenia CI.
+
+### Następne zadania — kontynuować całościowo
+1. Zweryfikować Python Checks i Windows Build dla aktualnej gałęzi GUI; naprawić błędy przed PR.
+2. Dokończyć UX panelu: czytelna nawigacja, responsywne układy, Item Registry, statusy BUYING/SELLING, edycja/duplikowanie/usuwanie filtrów, lepsza tabela ofert i historii, ustawienia suwaków Refresh Rate / Confirm Delay / Restart Delay / Action Delay, dopracowany overlay i walidacja pól.
+3. Uzupełnić testy logiki filtrów i formatowania/aktualizacji KPI; nie dodawać atrap kontrolek, które nic nie robią.
+4. Dokończyć odporność OCR, detekcji siatki, kart, tooltipów, nawigacji i zmiany stron. Testy syntetyczne nie zastępują walidacji na rzeczywistym rynku.
+5. Bez screenshotów rzeczywistego UI nie zgadywać współrzędnych NPC, kart, potwierdzenia ani ekwipunku. Gdy dojdzie się do walidacji, potrzebny będzie eksport diagnostyczny z realnego rynku/tooltipa/ekwipunku.
+6. Automatyczny zakup pozostaje wyłączony. Nie klikać zielonej wełny, dopóki dialog nie jest jednoznacznie i stabilnie rozpoznany wraz z zieloną kontrolką po lewej i czerwoną „Wróć” po prawej; potem wymagane są dwie klatki i weryfikacja otrzymanego itemu. Po zakupie nie otwierać rynku ponownie, dopóki nie ma wiarygodnego rozpoznania widocznego NPC/interakcji.
+7. Dopiero po ukończeniu pełnego zakresu i wszystkich testów wykonać finalny Windows build. Artifacty PR i buildy kontrolne nie są wydaniem.
+
+### Ważne ograniczenie ciągłości
+Praca może być wykonywana tylko w aktywnej turze z dostępnymi narzędziami. Nie ma procesu działającego samodzielnie po zakończeniu odpowiedzi; nie obiecywać pracy w tle.
+
+## Najnowszy zapis rozmowy
+Pełny handoff sesji 29.12.2026 (scalenie PR #6, redesign GUI, żądanie użytkownika, ograniczenia i następne zadania): `SESSION_HANDOFF_2026-12-29.md`.

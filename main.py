@@ -58,25 +58,87 @@ class App(QMainWindow):
         super().__init__(); self.cfg=read(CFG,{}); self.rules=self.cfg.get("rules",[]); self.history=read(HIST,[]); self.buys=read(BUYS,[])
         try:self.grid=ScreenRegion.from_dict(self.cfg["market_grid"])
         except Exception:self.grid=None
-        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set(); self.card_results=None; self.card_origin=(0,0); self.page_signature_before=None; self.page_signature_next=None; self.refresh_signature_before=None
+        self.running=False; self.index=0; self.scanned=0; self.scan_cycles=0; self.seen=set(); self.card_results=None; self.card_origin=(0,0); self.page_signature_before=None; self.page_signature_next=None; self.refresh_signature_before=None; self.editing_rule_index=None
         self.setWindowTitle("Kosa AutoMarket"); self.resize(1240,820); self.setMinimumSize(1000,680)
-        self.setStyleSheet(f"""QWidget{{background:{BG};color:{TEXT};font-family:Segoe UI}} QFrame#card{{background:{PANEL};border:1px solid #342642;border-radius:12px}} QPushButton{{background:#251b33;border:1px solid #49345f;border-radius:8px;padding:10px;color:white;font-weight:650}} QPushButton:hover{{border:1px solid {PURPLE}}} QPushButton#go{{background:{PURPLE};color:#160c20;border:0;font-weight:900}} QPushButton#stop{{background:#4b1f31;border:1px solid {RED}}} QLineEdit,QDoubleSpinBox,QSpinBox{{background:#100d17;border:1px solid #49345f;border-radius:7px;padding:8px;color:white}} QTabBar::tab{{background:#211a2d;padding:11px 18px}} QTabBar::tab:selected{{background:#49305f}} QTableWidget{{background:#100d17;gridline-color:#30253f}} QHeaderView::section{{background:#251b33;padding:8px}} QPlainTextEdit{{background:#100d17;border:1px solid #30253f;border-radius:7px}}""")
+        self.setStyleSheet(f"""
+            QWidget{{background:{BG};color:{TEXT};font-family:Segoe UI}}
+            QMainWindow{{background:{BG}}}
+            QFrame#card{{background:{PANEL};border:1px solid #30243d;border-radius:14px}}
+            QFrame#hero{{background:#171020;border:1px solid #54336f;border-radius:16px}}
+            QFrame#metricCard{{background:#15101c;border:1px solid #30243d;border-radius:12px}}
+            QLabel#eyebrow{{color:#c084fc;font-size:10px;font-weight:900;letter-spacing:2px}}
+            QLabel#heroTitle{{font-size:25px;font-weight:950;color:#fff}}
+            QLabel#metricValue{{font-size:24px;font-weight:950;color:#fff}}
+            QLabel#metricCaption{{font-size:10px;font-weight:800;color:{MUTED};letter-spacing:1px}}
+            QPushButton{{background:#211a2b;border:1px solid #3b2c4b;border-radius:9px;padding:10px 13px;color:#f5efff;font-weight:700}}
+            QPushButton:hover{{background:#2c2039;border:1px solid {PURPLE}}}
+            QPushButton:disabled{{color:#6e6479;background:#17121e;border-color:#292131}}
+            QPushButton#go{{background:{PURPLE};color:#160c20;border:0;font-weight:950}}
+            QPushButton#go:hover{{background:#c084fc}}
+            QPushButton#stop{{background:#351b2a;color:#fecdd3;border:1px solid #85405b}}
+            QLineEdit,QDoubleSpinBox,QSpinBox,QComboBox{{background:#100d17;border:1px solid #3b2c4b;border-radius:8px;padding:9px;color:#fff;selection-background-color:#7e22ce}}
+            QComboBox QAbstractItemView{{background:#17121f;color:#fff;selection-background-color:#5b2b7a;border:1px solid #49345f}}
+            QCheckBox{{spacing:9px;color:#ded5e8;padding:5px}}
+            QCheckBox::indicator{{width:16px;height:16px;border:1px solid #655075;border-radius:4px;background:#100d17}}
+            QCheckBox::indicator:checked{{background:{PURPLE};border:1px solid {PURPLE}}}
+            QTabWidget::pane{{border:0;background:{BG}}}
+            QTabBar::tab{{background:#15101c;color:#a99db8;border:1px solid #30243d;border-left:3px solid transparent;padding:15px 16px;min-width:145px;text-align:left;font-weight:800}}
+            QTabBar::tab:selected{{background:#21172d;color:#fff;border:1px solid #49345f;border-left:3px solid {PURPLE}}}
+            QTabBar::tab:hover:!selected{{background:#1d1626;color:#e9d5ff}}
+            QTableWidget{{background:#100d17;alternate-background-color:#15101c;gridline-color:#292132;border:1px solid #30243d;border-radius:9px;selection-background-color:#39234d;selection-color:#fff}}
+            QHeaderView::section{{background:#211a2b;color:#cfc2dd;padding:10px;border:0;border-bottom:1px solid #49345f;font-size:10px;font-weight:900}}
+            QPlainTextEdit{{background:#0d0a12;border:1px solid #30243d;border-radius:9px;padding:8px;color:#d9cfe5}}
+            QScrollBar:vertical{{background:#100d17;width:10px;margin:0;border-radius:5px}}
+            QScrollBar::handle:vertical{{background:#49345f;min-height:28px;border-radius:5px}}
+            QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{{height:0}}
+            QToolTip{{background:#21172d;color:#fff;border:1px solid {PURPLE};padding:6px}}
+        """)
         self.build(); self.timer=QTimer(self); self.timer.timeout.connect(self.scan_step); self.refresh_timer=QTimer(self); self.refresh_timer.timeout.connect(self.refresh_page_step); self.refresh_running=False; self.overlay=Overlay(self); self.restore(); self.refresh_tables(); self.check_ocr(); self.grid_status()
     def card(self):
         f=QFrame(); f.setObjectName("card"); l=QVBoxLayout(f); l.setContentsMargins(14,12,14,12); return f,l
     def build(self):
-        root=QWidget(); self.setCentralWidget(root); out=QVBoxLayout(root); out.setContentsMargins(20,16,20,16)
-        h=QHBoxLayout(); title=QLabel("KOSA AUTOMARKET"); title.setStyleSheet("font-size:25px;font-weight:950;letter-spacing:2px"); h.addWidget(title); h.addStretch(); self.status=QLabel("● WYMAGA USTAWIENIA SIATKI"); self.status.setStyleSheet(f"color:{YELLOW};font-weight:bold"); h.addWidget(self.status); out.addLayout(h)
-        self.tabs=QTabWidget(); out.addWidget(self.tabs); self.make_dashboard(); self.make_scanner(); self.make_filters(); self.make_account(); self.make_history(); self.make_settings()
+        root=QWidget(); self.setCentralWidget(root); out=QVBoxLayout(root); out.setContentsMargins(22,18,22,18); out.setSpacing(14)
+        header=QHBoxLayout(); brand=QVBoxLayout()
+        title=QLabel("KOSA AUTOMARKET"); title.setStyleSheet("font-size:22px;font-weight:950;letter-spacing:2px;color:#fff")
+        subtitle=QLabel("LIFESTEALPVP  /  LOCAL MARKET INTELLIGENCE"); subtitle.setObjectName("eyebrow")
+        brand.addWidget(title); brand.addWidget(subtitle); header.addLayout(brand); header.addStretch()
+        self.status=QLabel("● OCZEKUJE NA RYNEK"); self.status.setStyleSheet(f"color:{YELLOW};font-weight:900;background:#211a2b;border:1px solid #49345f;border-radius:9px;padding:9px 13px")
+        header.addWidget(self.status); out.addLayout(header)
+        self.tabs=QTabWidget(); self.tabs.setDocumentMode(True); self.tabs.setMovable(False); self.tabs.setTabPosition(QTabWidget.West)
+        out.addWidget(self.tabs,1)
+        self.make_dashboard(); self.make_scanner(); self.make_filters(); self.make_account(); self.make_history(); self.make_settings()
+    def metric_card(self,caption,value):
+        frame=QFrame(); frame.setObjectName("metricCard"); layout=QVBoxLayout(frame); layout.setContentsMargins(15,12,15,12); layout.setSpacing(5)
+        cap=QLabel(caption); cap.setObjectName("metricCaption"); val=QLabel(str(value)); val.setObjectName("metricValue")
+        layout.addWidget(cap); layout.addWidget(val); return frame,val
     def make_dashboard(self):
-        p=QWidget(); v=QVBoxLayout(p); row=QHBoxLayout()
-        self.start=QPushButton("▶ START — AUTO WYKRYJ I SKANUJ RYNEK"); self.start.setObjectName("go"); self.start.clicked.connect(self.start_scan)
-        self.stop=QPushButton("■ STOP"); self.stop.setObjectName("stop"); self.stop.clicked.connect(self.stop_scan); self.stop.setEnabled(False)
-        snap=QPushButton("PODGLĄD EKRANU"); snap.clicked.connect(self.preview_screen)
-        row.addWidget(self.start,3); row.addWidget(self.stop,1); row.addWidget(snap,1); v.addLayout(row)
-        self.progress=QLabel("Skaner najpierw odczytuje widoczne karty OCR bez poruszania kursorem. Tooltip jest sprawdzany tylko dla ofert pasujących do podstawowych filtrów i wymagających szczegółów."); self.progress.setStyleSheet(f"color:{MUTED}"); v.addWidget(self.progress)
-        r=QHBoxLayout(); a,al=self.card(); al.addWidget(QLabel("PODGLĄD CAŁEGO EKRANU")); self.preview=QLabel("Kliknij PODGLĄD EKRANU."); self.preview.setAlignment(Qt.AlignCenter); self.preview.setMinimumSize(550,340); self.preview.setStyleSheet("background:#050409;border:1px dashed #49345f;border-radius:8px"); al.addWidget(self.preview,1)
-        b,bl=self.card(); bl.addWidget(QLabel("DZIENNIK")); self.logbox=QPlainTextEdit(); self.logbox.setReadOnly(True); bl.addWidget(self.logbox,1); r.addWidget(a,3); r.addWidget(b,2); v.addLayout(r,1); self.tabs.addTab(p,"Dashboard")
+        p=QWidget(); v=QVBoxLayout(p); v.setContentsMargins(22,18,22,18); v.setSpacing(14)
+        hero,hl=self.card(); hero.setObjectName("hero")
+        eyebrow=QLabel("CONTROL CENTER  /  MARKET SCANNER"); eyebrow.setObjectName("eyebrow"); hl.addWidget(eyebrow)
+        hero_title=QLabel("Znajdź najlepsze oferty."); hero_title.setObjectName("heroTitle"); hl.addWidget(hero_title)
+        desc=QLabel("Skanowanie widocznego rynku, analiza cen i filtrowanie ofert — lokalnie, bez logowania do konta Roblox."); desc.setWordWrap(True); desc.setStyleSheet(f"color:{MUTED};font-size:12px"); hl.addWidget(desc)
+        actions=QHBoxLayout()
+        self.start=QPushButton("▶  START SCAN"); self.start.setObjectName("go"); self.start.setMinimumHeight(44); self.start.clicked.connect(self.start_scan)
+        self.stop=QPushButton("■  STOP"); self.stop.setObjectName("stop"); self.stop.setMinimumHeight(44); self.stop.clicked.connect(self.stop_scan); self.stop.setEnabled(False)
+        snap=QPushButton("◉  PODGLĄD EKRANU"); snap.setMinimumHeight(44); snap.clicked.connect(self.preview_screen)
+        actions.addWidget(self.start,3); actions.addWidget(self.stop,1); actions.addWidget(snap,2); hl.addLayout(actions)
+        self.progress=QLabel("Gotowy. Otwórz rynek LIFESTEALPVP w Robloxie — skaner spróbuje rozpoznać widok i siatkę 9 × 4."); self.progress.setWordWrap(True); self.progress.setStyleSheet(f"color:{MUTED};padding-top:4px"); hl.addWidget(self.progress)
+        v.addWidget(hero)
+        metrics=QHBoxLayout(); metrics.setSpacing(10)
+        m,self.kpi_offers=self.metric_card("WYKRYTE OFERTY",len(self.history)); metrics.addWidget(m)
+        m,self.kpi_rules=self.metric_card("AKTYWNE FILTRY",sum(1 for x in self.rules if x.get("enabled",True))); metrics.addWidget(m)
+        m,self.kpi_buys=self.metric_card("ZAPISANE ZAKUPY",len(self.buys)); metrics.addWidget(m)
+        m,self.kpi_prices=self.metric_card("GRUPY CEN",len(price_summary([Listing(item=x.get("item",""),price=x.get("price"),enchants=x.get("enchants",[]),repairs=x.get("repairs"),name_color=x.get("name_color","unknown")) for x in self.history]))); metrics.addWidget(m)
+        v.addLayout(metrics)
+        content=QHBoxLayout(); content.setSpacing(12)
+        a,al=self.card(); al.addWidget(QLabel("PODGLĄD PULPITU")); self.preview=QLabel("Podgląd pojawi się po kliknięciu przycisku."); self.preview.setAlignment(Qt.AlignCenter); self.preview.setMinimumSize(440,280); self.preview.setStyleSheet("background:#08060d;border:1px dashed #49345f;border-radius:10px;color:#887b98"); al.addWidget(self.preview,1)
+        b,bl=self.card(); loghead=QHBoxLayout(); logtitle=QLabel("LIVE ACTIVITY"); logtitle.setObjectName("eyebrow"); loghead.addWidget(logtitle); loghead.addStretch(); bl.addLayout(loghead)
+        self.logbox=QPlainTextEdit(); self.logbox.setReadOnly(True); self.logbox.setPlaceholderText("Zdarzenia skanera pojawią się tutaj…"); bl.addWidget(self.logbox,1)
+        content.addWidget(a,3); content.addWidget(b,2); v.addLayout(content,1)
+        foot=QHBoxLayout(); self.dashboard_ocr=QLabel("OCR: sprawdzanie…"); self.dashboard_ocr.setStyleSheet(f"color:{MUTED};font-weight:700")
+        self.dashboard_grid=QLabel("SIATKA: nieustawiona"); self.dashboard_grid.setStyleSheet(f"color:{MUTED};font-weight:700")
+        foot.addWidget(self.dashboard_ocr); foot.addStretch(); foot.addWidget(self.dashboard_grid); v.addLayout(foot)
+        self.tabs.addTab(p,"OVERVIEW")
     def make_scanner(self):
         p=QWidget(); v=QVBoxLayout(p); title=QLabel("SKANOWANIE WIDOCZNEJ STRONY RYNKU"); title.setStyleSheet("font-size:18px;font-weight:900"); v.addWidget(title)
         info=QLabel("Po wykryciu siatki aplikacja odczytuje nazwy i ceny z widocznych kart OCR bez przesuwania kursora. Najechanie na ofertę następuje wyłącznie wtedy, gdy podstawowe filtry pasują, a trzeba zweryfikować enchanty lub naprawy."); info.setWordWrap(True); info.setStyleSheet(f"color:{MUTED}"); v.addWidget(info)
@@ -115,9 +177,12 @@ class App(QMainWindow):
         self.exact_name=QCheckBox("Wymagaj dokładnej nazwy"); self.ignore_named=QCheckBox("Ignoruj kolorowe/custom nazwy (domyślnie)"); self.ignore_named.setChecked(True)
         l.addWidget(self.exact_name); l.addWidget(self.ignore_named)
         colorrow=QHBoxLayout(); colorrow.addWidget(QLabel("Kolor nazwy:")); self.name_color=QComboBox(); self.name_color.addItem("Dowolny",""); self.name_color.addItem("Biały / neutralny","neutral"); self.name_color.addItem("Czerwony","red"); self.name_color.addItem("Niebieski","blue"); self.name_color.addItem("Zielony","green"); self.name_color.addItem("Żółty","yellow"); self.name_color.addItem("Fioletowy","purple"); colorrow.addWidget(self.name_color); l.addLayout(colorrow)
-        row=QHBoxLayout(); self.minrep_enabled=QCheckBox("Min"); self.minrep=QSpinBox(); self.minrep.setRange(0,999); self.minrep.setPrefix("Naprawy min: "); self.maxrep_enabled=QCheckBox("Max"); self.maxrep=QSpinBox(); self.maxrep.setRange(0,999); self.maxrep.setPrefix("Naprawy max: "); add=QPushButton("DODAJ FILTR"); add.clicked.connect(self.add_rule); row.addWidget(self.minrep_enabled); row.addWidget(self.minrep); row.addWidget(self.maxrep_enabled); row.addWidget(self.maxrep); row.addWidget(add); l.addLayout(row); v.addWidget(f)
-        self.rules_table=QTableWidget(0,7); self.rules_table.setHorizontalHeaderLabels(["PRZEDMIOT","LIMIT","ENCHANTY","NAPRAWY","NAZWA","KOLOR","AKTYWNY"]); self.style_table(self.rules_table); v.addWidget(self.rules_table,1)
-        row=QHBoxLayout(); rm=QPushButton("USUŃ"); rm.clicked.connect(self.remove_rule); tg=QPushButton("WŁĄCZ / WYŁĄCZ"); tg.clicked.connect(self.toggle_rule); row.addWidget(rm); row.addWidget(tg); row.addStretch(); v.addLayout(row); self.tabs.addTab(p,"Filtry")
+        row=QHBoxLayout(); self.minrep_enabled=QCheckBox("Min"); self.minrep=QSpinBox(); self.minrep.setRange(0,999); self.minrep.setPrefix("Naprawy min: "); self.maxrep_enabled=QCheckBox("Max"); self.maxrep=QSpinBox(); self.maxrep.setRange(0,999); self.maxrep.setPrefix("Naprawy max: ")
+        self.add_rule_btn=QPushButton("＋  DODAJ DO REGISTRY"); self.add_rule_btn.setObjectName("go"); self.add_rule_btn.clicked.connect(self.add_rule)
+        row.addWidget(self.minrep_enabled); row.addWidget(self.minrep); row.addWidget(self.maxrep_enabled); row.addWidget(self.maxrep); row.addWidget(self.add_rule_btn); l.addLayout(row); v.addWidget(f)
+        self.rules_table=QTableWidget(0,7); self.rules_table.setHorizontalHeaderLabels(["ITEM / TARGET","MAX PRICE","ENCHANTS","REPAIRS","NAME RULE","COLOR","STATUS"]); self.style_table(self.rules_table); self.rules_table.setSelectionMode(QAbstractItemView.SingleSelection); v.addWidget(self.rules_table,1)
+        row=QHBoxLayout(); edit=QPushButton("EDYTUJ"); edit.clicked.connect(self.edit_rule); duplicate=QPushButton("DUPLIKUJ"); duplicate.clicked.connect(self.duplicate_rule); rm=QPushButton("USUŃ"); rm.clicked.connect(self.remove_rule); tg=QPushButton("WŁĄCZ / WYŁĄCZ"); tg.clicked.connect(self.toggle_rule)
+        row.addWidget(edit); row.addWidget(duplicate); row.addWidget(rm); row.addWidget(tg); row.addStretch(); v.addLayout(row); self.tabs.addTab(p,"ITEM REGISTRY")
     def make_account(self):
         p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("DANE DO OVERLAYA"))
         note=QLabel("Nick i saldo wpisujesz ręcznie. Program nie loguje się na konto Roblox. Zakupy dopisujesz po potwierdzeniu w grze."); note.setWordWrap(True); note.setStyleSheet(f"color:{MUTED}"); l.addWidget(note)
@@ -133,13 +198,33 @@ class App(QMainWindow):
         self.pricetable=QTableWidget(0,8); self.pricetable.setHorizontalHeaderLabels(["PRZEDMIOT","ENCHANTY","NAPRAWY","KOLOR","PRÓBKI","MEDIANA","MIN–MAX","NAJNOWSZA PRÓBKA"]); self.style_table(self.pricetable); v.addWidget(self.pricetable,2)
         self.tabs.addTab(p,"Historia / ceny")
     def make_settings(self):
-        p=QWidget(); v=QVBoxLayout(p); f,l=self.card(); l.addWidget(QLabel("SILNIK OCR")); self.tesspath=QLineEdit(); self.tesspath.setPlaceholderText("Zostaw puste, jeśli OCR jest dołączony"); l.addWidget(self.tesspath)
+        p=QWidget(); v=QVBoxLayout(p); v.setContentsMargins(22,18,22,18); v.setSpacing(14)
+        timing,tl=self.card(); tl.addWidget(QLabel("TIMING / SCANNER ENGINE"))
+        def timing_row(label,slider,readout):
+            row=QHBoxLayout(); name=QLabel(label); name.setMinimumWidth(150); row.addWidget(name); row.addWidget(slider,1); row.addWidget(readout); tl.addLayout(row)
+        self.refresh_slider=QSlider(Qt.Horizontal); self.refresh_slider.setRange(2,30); self.refresh_slider.setValue(4); self.refresh_value=QLabel("4 s"); self.refresh_value.setMinimumWidth(52)
+        self.refresh_slider.valueChanged.connect(lambda value:(self.refresh_delay.setValue(value),self.refresh_value.setText(f"{value} s")))
+        self.refresh_delay.valueChanged.connect(lambda value:self.refresh_slider.setValue(int(value)))
+        timing_row("REFRESH RATE",self.refresh_slider,self.refresh_value)
+        self.action_slider=QSlider(Qt.Horizontal); self.action_slider.setRange(4,40); self.action_slider.setValue(10); self.action_value=QLabel("1.0 s"); self.action_value.setMinimumWidth(52)
+        self.action_slider.valueChanged.connect(lambda value:(self.delay.setValue(value/10),self.action_value.setText(f"{value/10:.1f} s")))
+        self.delay.valueChanged.connect(lambda value:self.action_slider.setValue(int(round(value*10))))
+        timing_row("ACTION DELAY",self.action_slider,self.action_value)
+        self.restart_slider=QSlider(Qt.Horizontal); self.restart_slider.setRange(3,30); self.restart_slider.setValue(7); self.restart_value=QLabel("0.7 s"); self.restart_value.setMinimumWidth(52)
+        self.restart_slider.valueChanged.connect(lambda value:(self.transition_delay.setValue(value/10),self.restart_value.setText(f"{value/10:.1f} s")))
+        self.transition_delay.valueChanged.connect(lambda value:self.restart_slider.setValue(int(round(value*10))))
+        timing_row("RESTART DELAY",self.restart_slider,self.restart_value)
+        self.confirm_slider=QSlider(Qt.Horizontal); self.confirm_slider.setRange(1,50); self.confirm_slider.setValue(10); self.confirm_slider.setEnabled(False); self.confirm_slider.setToolTip("Zablokowane: automatyczny zakup nie jest aktywny.")
+        self.confirm_value=QLabel("LOCKED"); self.confirm_value.setMinimumWidth(52); self.confirm_value.setStyleSheet(f"color:{YELLOW};font-weight:900")
+        timing_row("CONFIRM DELAY",self.confirm_slider,self.confirm_value)
+        confirm_note=QLabel("Confirm Delay pozostaje zablokowany do czasu wdrożenia i walidacji bezpiecznego zakupu."); confirm_note.setWordWrap(True); confirm_note.setStyleSheet(f"color:{MUTED}"); tl.addWidget(confirm_note); v.addWidget(timing)
+        f,l=self.card(); l.addWidget(QLabel("OCR ENGINE")); self.tesspath=QLineEdit(); self.tesspath.setPlaceholderText("Zostaw puste, jeśli OCR jest dołączony"); l.addWidget(self.tesspath)
         row=QHBoxLayout(); ch=QPushButton("WSKAŻ TESSERACT.EXE"); ch.clicked.connect(self.choose_tess); test=QPushButton("TEST OCR"); test.clicked.connect(self.check_ocr); row.addWidget(ch); row.addWidget(test); l.addLayout(row); self.ocrlabel=QLabel(); l.addWidget(self.ocrlabel); v.addWidget(f)
-        self.sound=QCheckBox("Sygnał przy znalezieniu okazji"); self.sound.setChecked(True); v.addWidget(self.sound); sv=QPushButton("ZAPISZ USTAWIENIA"); sv.clicked.connect(self.save_all); v.addWidget(sv,alignment=Qt.AlignLeft); v.addStretch(); self.tabs.addTab(p,"Ustawienia")
+        self.sound=QCheckBox("Sygnał przy znalezieniu okazji"); self.sound.setChecked(True); v.addWidget(self.sound); sv=QPushButton("ZAPISZ USTAWIENIA"); sv.clicked.connect(self.save_all); v.addWidget(sv,alignment=Qt.AlignLeft); v.addStretch(); self.tabs.addTab(p,"SETTINGS")
     def style_table(self,t):
         t.setAlternatingRowColors(True); t.setSelectionBehavior(QTableWidget.SelectRows); t.setEditTriggers(QTableWidget.NoEditTriggers); t.verticalHeader().hide(); t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
     def restore(self):
-        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7))); self.auto_refresh_scan.setChecked(self.cfg.get("auto_refresh_after_scan",False))
+        self.nick.setText(self.cfg.get("roblox_nick","")); self.balance.setText(self.cfg.get("balance","")); self.pnl.setText(self.cfg.get("pnl","")); self.tesspath.setText(self.cfg.get("tesseract_path","")); self.sound.setChecked(self.cfg.get("sound",True)); self.refresh_delay.setValue(float(self.cfg.get("refresh_delay",4))); self.transition_delay.setValue(float(self.cfg.get("transition_delay",.7))); self.delay.setValue(float(self.cfg.get("tooltip_delay",1.0))); self.auto_refresh_scan.setChecked(self.cfg.get("auto_refresh_after_scan",False))
     def log(self,msg): self.logbox.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {msg}")
     def check_ocr(self):
         try:
@@ -160,6 +245,7 @@ class App(QMainWindow):
                 return False
             self.ocrlabel.setText("OCR GOTOWY • Tesseract "+str(ver)+" • ENG+POL")
             self.ocrlabel.setStyleSheet(f"color:{GREEN}")
+            if hasattr(self,"dashboard_ocr"): self.dashboard_ocr.setText("OCR: GOTOWY • ENG + POL"); self.dashboard_ocr.setStyleSheet(f"color:{GREEN};font-weight:800")
             return True
         except Exception as e:
             self.ocrlabel.setText("OCR BŁĄD • "+str(e))
@@ -169,9 +255,11 @@ class App(QMainWindow):
         p,_=QFileDialog.getOpenFileName(self,"Wybierz tesseract.exe","","Program (*.exe)")
         if p:self.tesspath.setText(p); self.check_ocr()
     def grid_status(self):
-        self.grid_label.setText("SIATKA USTAWIONA" if self.grid else "BRAK SIATKI — zaznacz obszar rynku")
+        self.grid_label.setText("SIATKA USTAWIONA" if self.grid else "BRAK SIATKI — auto-detekcja przy START")
         self.grid_label.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:bold")
-        self.status.setText("● GOTOWY DO SKANOWANIA" if self.grid else "● WYMAGA USTAWIENIA SIATKI"); self.status.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:bold")
+        self.status.setText("● GOTOWY DO SKANOWANIA" if self.grid else "● OCZEKUJE NA RYNEK")
+        self.status.setStyleSheet(f"color:{GREEN if self.grid else YELLOW};font-weight:900;background:#211a2b;border:1px solid #49345f;border-radius:9px;padding:9px 13px")
+        if hasattr(self,"dashboard_grid"): self.dashboard_grid.setText("SIATKA: ustawiona" if self.grid else "SIATKA: auto-detekcja przy START")
     def ensure_screen_consent(self):
         if self.cfg.get("screen_capture_consent", False):
             return True
@@ -385,7 +473,7 @@ class App(QMainWindow):
             txt=ocr_image(im); found=any(x in txt.casefold() for x in ["market","rynek","najnowsze","najtańsze","najdroższe","sort"]); self.log("Podgląd przechwycony. "+("OCR widzi tekst rynku." if found else "Nie potwierdzono tekstu rynku w OCR."))
         except Exception as e:QMessageBox.warning(self,"Podgląd",str(e))
     def save_all(self):
-        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"auto_refresh_after_scan":self.auto_refresh_scan.isChecked(),"rules":self.rules})
+        self.cfg.update({"roblox_nick":self.nick.text(),"balance":self.balance.text(),"pnl":self.pnl.text(),"tesseract_path":self.tesspath.text(),"sound":self.sound.isChecked(),"refresh_delay":self.refresh_delay.value(),"transition_delay":self.transition_delay.value(),"tooltip_delay":self.delay.value(),"auto_refresh_after_scan":self.auto_refresh_scan.isChecked(),"rules":self.rules})
         if self.grid:self.cfg["market_grid"]=self.grid.as_dict()
         write(CFG,self.cfg)
         if hasattr(self,"overlay"):self.overlay.refresh()
@@ -720,13 +808,45 @@ class App(QMainWindow):
         good=[r for r in self.rules if r.get("enabled",True) and matches_rule(x,r)]
         if good:self.log(f"OKAZJA: {x.item} • {x.price:g} • {x.seller or 'sprzedawca?'}"); QApplication.beep() if self.sound.isChecked() else None
         self.refresh_tables()
+    def _rule_from_form(self,enabled=True):
+        return {"item":self.item.text().strip(),"limit":self.limit.value(),"enchants":[x.strip() for x in self.enchants.text().split(",") if x.strip()],"enchant_mode":self.enchant_mode.currentData(),"min_repairs":self.minrep.value() if self.minrep_enabled.isChecked() else None,"max_repairs":self.maxrep.value() if self.maxrep_enabled.isChecked() else None,"exact_name":self.exact_name.isChecked(),"ignore_named":self.ignore_named.isChecked(),"name_color":self.name_color.currentData() or None,"enabled":enabled}
+    def _clear_rule_form(self):
+        self.item.clear(); self.enchants.clear(); self.exact_name.setChecked(False); self.ignore_named.setChecked(True)
+        self.minrep_enabled.setChecked(False); self.maxrep_enabled.setChecked(False); self.enchant_mode.setCurrentIndex(0); self.name_color.setCurrentIndex(0)
+        self.add_rule_btn.setText("＋  DODAJ DO REGISTRY"); self.add_rule_btn.setObjectName("go"); self.add_rule_btn.style().unpolish(self.add_rule_btn); self.add_rule_btn.style().polish(self.add_rule_btn)
+        self.editing_rule_index=None
     def add_rule(self):
         name=self.item.text().strip()
-        if not name:QMessageBox.warning(self,"Filtr","Wpisz nazwę przedmiotu."); return
-        self.rules.append({"item":name,"limit":self.limit.value(),"enchants":[x.strip() for x in self.enchants.text().split(",") if x.strip()],"enchant_mode":self.enchant_mode.currentData(),"min_repairs":self.minrep.value() if self.minrep_enabled.isChecked() else None,"max_repairs":self.maxrep.value() if self.maxrep_enabled.isChecked() else None,"exact_name":self.exact_name.isChecked(),"ignore_named":self.ignore_named.isChecked(),"name_color":self.name_color.currentData() or None,"enabled":True}); self.item.clear(); self.enchants.clear(); self.save_all(); self.refresh_tables()
+        if not name:QMessageBox.warning(self,"Item Registry","Wpisz nazwę przedmiotu."); return
+        current=self.rules_table.currentRow()
+        if self.editing_rule_index is not None and 0<=self.editing_rule_index<len(self.rules):
+            enabled=self.rules[self.editing_rule_index].get("enabled",True); self.rules[self.editing_rule_index]=self._rule_from_form(enabled); self.log(f"Zaktualizowano filtr: {name}.")
+        else:
+            self.rules.append(self._rule_from_form(True)); self.log(f"Dodano do Item Registry: {name}.")
+        self._clear_rule_form(); self.save_all(); self.refresh_tables()
+    def edit_rule(self):
+        index=self.rules_table.currentRow()
+        if index<0 or index>=len(self.rules):QMessageBox.information(self,"Item Registry","Najpierw wybierz filtr z listy."); return
+        rule=self.rules[index]; self.editing_rule_index=index
+        self.item.setText(rule.get("item","")); self.limit.setValue(float(rule.get("limit",5000)))
+        self.enchants.setText(", ".join(rule.get("enchants",[]))); self.enchant_mode.setCurrentIndex(max(0,self.enchant_mode.findData(rule.get("enchant_mode","required" if rule.get("enchants") else "any"))))
+        self.exact_name.setChecked(bool(rule.get("exact_name",False))); self.ignore_named.setChecked(bool(rule.get("ignore_named",True)))
+        self.minrep_enabled.setChecked(rule.get("min_repairs") is not None); self.minrep.setValue(int(rule.get("min_repairs") or 0))
+        self.maxrep_enabled.setChecked(rule.get("max_repairs") is not None); self.maxrep.setValue(int(rule.get("max_repairs") or 0))
+        self.name_color.setCurrentIndex(max(0,self.name_color.findData(rule.get("name_color") or "")))
+        self.add_rule_btn.setText("ZAPISZ ZMIANY"); self.tabs.setCurrentIndex(2)
+    def duplicate_rule(self):
+        index=self.rules_table.currentRow()
+        if index<0 or index>=len(self.rules):QMessageBox.information(self,"Item Registry","Najpierw wybierz filtr z listy."); return
+        duplicate=dict(self.rules[index]); duplicate["enchants"]=list(self.rules[index].get("enchants",[])); duplicate["item"]=duplicate.get("item","")+" (kopia)"
+        self.rules.append(duplicate); self.save_all(); self.refresh_tables(); self.rules_table.selectRow(len(self.rules)-1)
     def remove_rule(self):
         r=self.rules_table.currentRow()
-        if r>=0:self.rules.pop(r); self.save_all(); self.refresh_tables()
+        if r>=0:
+            self.rules.pop(r)
+            if self.editing_rule_index==r:self._clear_rule_form()
+            elif self.editing_rule_index is not None and self.editing_rule_index>r:self.editing_rule_index-=1
+            self.save_all(); self.refresh_tables()
     def toggle_rule(self):
         r=self.rules_table.currentRow()
         if r>=0:self.rules[r]["enabled"]=not self.rules[r].get("enabled",True); self.save_all(); self.refresh_tables()
@@ -738,6 +858,11 @@ class App(QMainWindow):
         if self.overlay.isVisible():self.overlay.hide()
         else:self.overlay.refresh(); self.overlay.show(); self.overlay.move(20,80)
     def refresh_tables(self):
+        if hasattr(self,"kpi_offers"):
+            self.kpi_offers.setText(str(len(self.history)))
+            self.kpi_rules.setText(str(sum(1 for rule in self.rules if rule.get("enabled",True))))
+            self.kpi_buys.setText(str(len(self.buys)))
+            self.kpi_prices.setText(str(len(price_summary([Listing(item=x.get("item",""),price=x.get("price"),enchants=x.get("enchants",[]),repairs=x.get("repairs"),name_color=x.get("name_color","unknown")) for x in self.history]))))
         self.rules_table.setRowCount(0)
         for r in self.rules:
             i=self.rules_table.rowCount(); self.rules_table.insertRow(i); vals=[r.get("item",""),r.get("limit",""),", ".join(r.get("enchants",[])) + " [" + {"any":"DOWOLNE","none":"BRAK","required":"WYMAGANE"}.get(r.get("enchant_mode","required" if r.get("enchants") else "any"),"DOWOLNE") + "]",f"{r.get('min_repairs') if r.get('min_repairs') is not None else '—'}–{r.get('max_repairs') if r.get('max_repairs') is not None else '—'}","DOKŁADNA" if r.get("exact_name") else ("IGNORUJ" if r.get("ignore_named",True) else "DOWOLNA"),r.get("name_color") or "—","TAK" if r.get("enabled",True) else "NIE"]
