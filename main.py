@@ -20,6 +20,7 @@ from market_enchants import CONFIRMED_ENCHANTS
 from market_history import history_query_matches, write_history_csv
 from market_config import create_settings_backup, validate_settings_backup
 from market_onboarding import choose_sample_cards, validate_tooltip_sample, build_market_profile, profile_matches_screen
+from market_npc import NPCInteractionPoint, map_picker_point, market_return_verified
 
 DATA=Path(os.environ.get("APPDATA",Path.home()/"AppData"/"Roaming"))/"KosaAutoMarket"
 DATA.mkdir(parents=True,exist_ok=True)
@@ -48,6 +49,52 @@ class Picker(QWidget):
         r=self.band.geometry().normalized(); self.close(); self.callback(ScreenRegion(self.offset[0]+r.x(),self.offset[1]+r.y(),r.width(),r.height()) if r.width()>80 and r.height()>80 else None)
     def keyPressEvent(self,e):
         if e.key()==Qt.Key_Escape:self.close(); self.callback(None)
+
+class ClickableScreenshot(QLabel):
+    def __init__(self, image, callback, parent=None):
+        super().__init__(parent)
+        self.callback = callback
+        self.source_size = image.size
+        scale = min(1100 / image.width, 700 / image.height, 1.0)
+        width = max(1, int(image.width * scale))
+        height = max(1, int(image.height * scale))
+        rgb = image.convert("RGB")
+        qimage = QImage(rgb.tobytes(), rgb.width, rgb.height, rgb.width * 3, QImage.Format_RGB888).copy()
+        self.setPixmap(QPixmap.fromImage(qimage).scaled(width, height, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self.setFixedSize(width, height)
+        self.setCursor(Qt.CrossCursor)
+        self.setToolTip("Kliknij środek NPC, aby zapisać punkt interakcji.")
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            point = map_picker_point(
+                event.position().x(), event.position().y(),
+                self.width(), self.height(), self.source_size[0], self.source_size[1],
+            )
+            if point is not None:
+                self.callback(point)
+
+
+class NpcPointPicker(QDialog):
+    def __init__(self, image, parent=None):
+        super().__init__(parent)
+        self.selected_point = None
+        self.setWindowTitle("Kalibracja punktu NPC")
+        self.setModal(True)
+        layout = QVBoxLayout(self)
+        note = QLabel("Na zrzucie ekranu kliknij środek NPC, który otwiera rynek. Wybierz punkt tylko wtedy, gdy postać stoi w zwykłym widoku świata, a NPC jest wyraźnie widoczny. Kalibracja jest przypisana do tej rozdzielczości i monitora.")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        layout.addWidget(ClickableScreenshot(image, self._select_point))
+        cancel = QPushButton("ANULUJ")
+        cancel.clicked.connect(self.reject)
+        layout.addWidget(cancel)
+        self.adjustSize()
+
+    def _select_point(self, point):
+        self.selected_point = point
+        self.accept()
+
 
 class Overlay(QWidget):
     def __init__(self,app):
@@ -256,6 +303,13 @@ class App(QMainWindow):
         privacy,pr=self.card(); pr.addWidget(QLabel("PRYWATNOŚĆ I KALIBRACJA"))
         privacy_note=QLabel("Zgoda na analizę pulpitu jest zapamiętywana lokalnie. Możesz ją cofnąć; przy następnym przechwyceniu aplikacja zapyta ponownie. Kalibrację siatki można usunąć, aby wykryć ją od nowa."); privacy_note.setWordWrap(True); privacy_note.setStyleSheet(f"color:{MUTED}"); pr.addWidget(privacy_note)
         row=QHBoxLayout(); revoke=QPushButton("COFNIJ ZGODĘ NA EKRAN"); revoke.clicked.connect(self.revoke_screen_consent); reset_grid=QPushButton("RESETUJ SIATKĘ RYNKU"); reset_grid.clicked.connect(self.reset_market_grid); row.addWidget(revoke); row.addWidget(reset_grid); pr.addLayout(row); v.addWidget(privacy)
+        npc,nl=self.card(); nl.addWidget(QLabel("AUTOMATYCZNY POWRÓT DO NPC"))
+        npc_note=QLabel("Jednorazowo wskaż NPC na zrzucie ekranu świata. Po zweryfikowanym zakupie aplikacja może kliknąć ten punkt dokładnie raz, a następnie wymaga dwóch odczytów potwierdzających ponowne otwarcie rynku. Nie porusza postacią ani kamerą. Jeśli ekran/monitor zmieni geometrię, kliknięcie zostanie zablokowane.")
+        npc_note.setWordWrap(True); npc_note.setStyleSheet(f"color:{MUTED}"); nl.addWidget(npc_note)
+        self.auto_npc_return=QCheckBox("PO ZWERYFIKOWANYM ZAKUPIE OTWÓRZ RYNEK PONOWNIE")
+        self.auto_npc_return.setChecked(False); self.auto_npc_return.toggled.connect(self._toggle_npc_return); nl.addWidget(self.auto_npc_return)
+        self.npc_point_status=QLabel("Punkt NPC: nieustawiony"); self.npc_point_status.setStyleSheet(f"color:{YELLOW};font-weight:700"); nl.addWidget(self.npc_point_status)
+        npcrow=QHBoxLayout(); choose_npc=QPushButton("WYBIERZ NPC ZE ZRZUTU"); choose_npc.clicked.connect(self.choose_npc_point); clear_npc=QPushButton("USUŃ PUNKT"); clear_npc.clicked.connect(self.clear_npc_point); npcrow.addWidget(choose_npc); npcrow.addWidget(clear_npc); nl.addLayout(npcrow); v.addWidget(npc)
         sv=QPushButton("ZAPISZ USTAWIENIA"); sv.clicked.connect(self.save_all); v.addWidget(sv,alignment=Qt.AlignLeft); v.addStretch(); self.tabs.addTab(p,"SETTINGS")
     def _toggle_auto_buy(self, enabled):
         self.confirm_slider.setEnabled(bool(enabled))
