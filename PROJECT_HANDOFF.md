@@ -353,3 +353,13 @@ Eksport ustawień wywołuje `save_all()` przed utworzeniem backupu, aby obejmowa
 - `build_market_profile` ponownie sprawdza próg, więc ręcznie oznaczona jako verified próbka z niską pewnością nie odblokuje aplikacji.
 - Dodano testy niskiej pewności dla próbki i profilu.
 - README i handoffy poprawiono również pod kątem wcześniejszego błędnego zapisu sekwencji `\\n` jako tekstu zamiast prawdziwych nowych linii.
+
+
+### Purchase authorization groundwork — 29.12.2026
+- PR #9 (guided hover diagnostics) merged into main as `c677b0b6458e1d4863e6e504a47e791ec096e567`; its current-head Python Checks and Windows Build both succeeded. The resulting PR artifact was validation-only, not a final release.
+- Added `market_purchase_flow.py`: a fail-closed, read-only authorization policy. It requires explicit auto-buy opt-in, exact expected item, matching card/tooltip price (1% tolerance), verified tooltip, seller identity, all configured filters, and two stable confirmation-dialog captures with green-left confirm/red-right back.
+- Added `tests/test_market_purchase_flow.py` covering explicit opt-in, tooltip verification, seller, exact item/price, max-price rule, two-frame stability and reversed controls.
+- Added the new module to Python compile checks and Windows PyInstaller hidden imports.
+- Latest main HEAD: `7dffd1486d4b83ab01f38e33f90d068da3f67922`. Python Checks run `52557513679` and Windows Build run `52557513618` are running; do not call this head verified until both succeed.
+- Important: this is authorization logic only. No code currently clicks the market listing or green confirm control, and no purchase is executed. Inventory verification exists as a tested read-only two-frame helper but is not wired into a transaction. NPC return automation is also not wired.
+- Real market validation still needs a diagnostic screenshot from the user's Roblox session.
