@@ -8,7 +8,7 @@ from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import *
 from market_capture import ScreenRegion,capture_desktop,capture_tooltip_near,ocr_image,missing_ocr_languages,tessdata_path_for_executable
 from market_navigation import detect_navigation_buttons, detect_market_navigation
-from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card
+from market_core import Listing,parse_tooltip,matches_rule,price_summary,basic_matches_rule,tooltip_matches_card,listing_seen_key
 from market_cards import read_visible_cards, page_signature, page_change_observed, page_return_observed
 from market_purchase import detect_purchase_dialog, purchase_dialogs_stable
 from market_inventory import analyse_inventory_screen
@@ -692,7 +692,7 @@ class App(QMainWindow):
                         listing=tooltip
                     else:
                         self.log(f"Karta {i+1}: tooltip nie pasuje do nazwy/ceny karty albo jest nieczytelny — zapisano tylko nazwę i cenę karty; filtry szczegółowe nie przejdą.")
-                self.process_listing(listing)
+                self.process_listing(listing, observation_key=(page_signature(self.card_results), i))
             elif i==0 or (i+1)%9==0:
                 self.log(f"Karta {i+1}: OCR nie odczytał jednocześnie nazwy i ceny; bez hovera pominięto.")
         except Exception as e:
@@ -704,8 +704,8 @@ class App(QMainWindow):
         self.index+=1; self.overlay.refresh()
         if self.index<total:self.timer.start(100)
         else:self.scan_step()
-    def process_listing(self,x):
-        key=(x.item.casefold(),x.price,x.seller,tuple(x.enchants),x.repairs,x.name_color)
+    def process_listing(self,x,observation_key=None):
+        key=listing_seen_key(x,observation_key)
         if key in self.seen:return
         self.seen.add(key); observed_at=time.strftime("%Y-%m-%d %H:%M:%S"); x.observed_at=observed_at; self.history.append({"time":observed_at,"item":x.item,"price":x.price,"seller":x.seller,"enchants":x.enchants,"repairs":x.repairs,"expires":x.expires,"raw_text":x.raw_text,"name_color":x.name_color}); self.history=self.history[-3000:]; write(HIST,self.history)
         good=[r for r in self.rules if r.get("enabled",True) and matches_rule(x,r)]
