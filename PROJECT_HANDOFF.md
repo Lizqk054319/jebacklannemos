@@ -138,3 +138,25 @@ Najnowsze Python Checks i Windows Build przechodzą pomyślnie. GitHub zachowuje
 - Samodzielnie diagnozuj i naprawiaj czerwone Actions.
 - Nie wysyłaj wersji pośrednich/testowych.
 - Użytkownik chce gotowy kompletny EXE i bezpośredni link do finalnego artifactu.
+
+
+## Zapis postępu — 29.12.2026
+- Sprawdzono poprzednie Actions: Python Checks run `52390868198` — success; Windows Build run `52390868158` — success. Artefakt Windows ID `18089309815` istnieje, ale jest to stary build kontrolny z 28.12.2026, a nie finalna wersja.
+- W gałęzi `work/stable-purchase-dialog` przygotowano PR #2: https://github.com/Lizqk054319/jebacklannemos/pull/2.
+- Dodano `purchase_dialogs_stable`: wymaga dwóch kolejnych rozpoznań dialogu, zgodnych etykiet, zielonej/czerwonej kontrolki, confidence >= 0.85 oraz niewielkiej różnicy położenia i bounds.
+- Diagnostyka zakupu w GUI robi dwa przechwycenia z krótkim odstępem i zgłasza dialog tylko wtedy, gdy oba odczyty są stabilne. Nadal niczego nie klika.
+- Dodano testy pozytywne i negatywne stabilności dialogu.
+- W niezależnym trybie odświeżania stron dodano weryfikację, czy OCR faktycznie zobaczył zmianę strony po zielonym przycisku oraz powrót do strony bazowej po czerwonym. W razie niezgodności zatrzymuje się.
+- Przechwytywanie sygnatur strony ukrywa okna aplikacji i overlay, aby nie mogły zasłaniać kart rynku ani wpływać na OCR.
+- Weryfikacja itemu w ekwipunku została zaostrzona: dokładna sekwencja słów musi być spójna przestrzennie na jednej linii, z testami odrzucającymi odległe słowa i różne wiersze.
+- PR #2 otrzymał udany Python Checks run `52522211284` dla wcześniejszego head commita `e1cdc3e905a8439360b53b96d8f40c4da1776b84`. Po tym runie dodano dalsze commity z poprawą odświeżania i OCR ekwipunku; ich najnowszy stan wymaga ponownego potwierdzenia CI przed scaleniem.
+- Najnowszy commit gałęzi w chwili zapisu: `9bfbf6f34bf6eb561f7eccb205a89d388aaa2f9d`.
+- Nadal brak automatycznego zakupu, automatycznego wykrycia i kliknięcia oferty, automatycznego powrotu do NPC oraz pełnej walidacji na rzeczywistym UI. Nie wysyłać obecnego artefaktu jako finalnego EXE.
+
+### Dalsza kolejność
+1. Uzyskać Python Checks dla najnowszego head PR #2; sprawdzić, czy wszystkie testy przechodzą.
+2. Przejrzeć i naprawić ewentualne regresje, potem scalić PR.
+3. Uruchomić Windows Build na aktualnym `main` i sprawdzić artifact.
+4. Kontynuować automatyzację tylko w granicach widocznego UI, z fail-closed kontrolą i walidacją screenshotów rzeczywistej gry.
+5. Ukończyć automatyczny zakup dopiero po uzyskaniu i sprawdzeniu rzeczywistego ekranu oferty, dialogu potwierdzenia i ekwipunku; bez zgadywania współrzędnych.
+6. Zaktualizować GUI, dokumentację i komplet testów, następnie zbudować finalny EXE.

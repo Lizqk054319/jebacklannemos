@@ -19,9 +19,9 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 
 ## Planned next stages
 
-1. Validate the red/green page-button detector against real LIFESTEALPVP screenshots and tune it for the user's UI scale.
+1. Validate the red/green page-button detector, page-change verification, grid detector and card OCR against real LIFESTEALPVP screenshots and tune them for the user's UI scale.
 2. Replace manual grid calibration with automatic detection of the market panel.
-3. Read visible listing cards and prices without moving the cursor over every item.
+3. Validate visible listing-card OCR, prices, title colors and tooltip matching against real listing screenshots.
 4. Add per-item enchant, custom display-name and name-color matching.
 5. Add a cautious purchase flow only after the listing, selected item and green confirmation control can be distinguished reliably from the red Back control.
 
@@ -29,7 +29,8 @@ Windows desktop assistant for the visible Roblox LIFESTEALPVP market by Kofi Stu
 
 - Page refresh is implemented as a guarded experimental feature, but its colour-based button detection has only synthetic unit-test coverage so far. It must be validated in the actual game before relying on it.
 - If automatic grid detection rejects the live screen, the listing scanner still needs manual grid calibration. Visible-card OCR accuracy and title/color parsing still require validation against the actual game UI; unreadable cards are skipped rather than guessed.
-- A fail-closed purchase-dialog recognizer checks the Polish confirmation/back labels and green-left/red-right button layout for diagnostics. It does not click or buy anything. Automatic purchase execution and inventory verification are not implemented; no purchase action is issued by the current build.
+- A fail-closed purchase-dialog recognizer checks the Polish confirmation/back labels and green-left/red-right button layout. The diagnostic now requires two consecutive captures with closely matching control positions and bounds; it remains read-only and does not click or buy anything. Automatic purchase execution is not implemented.
+- The inventory OCR verifier now requires the exact item-name token sequence to be spatially coherent on one visual line, not merely adjacent in the OCR reading order. It remains a manual diagnostic and is not wired to an automatic purchase flow.
 - It uses ordinary visible UI interaction only. It does not inject code, inspect Roblox memory, use hidden RemoteEvents or bypass game protections.
 - Nickname, balance and profit/loss are entered by the user; the overlay does not log into Roblox or extract account credentials.
 - OCR accuracy depends on UI scale, display resolution and text clarity. Detection must be validated in the actual game before treating it as reliable.

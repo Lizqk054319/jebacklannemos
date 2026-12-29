@@ -156,3 +156,44 @@ def detect_purchase_dialog(image: Image.Image, language: str = "eng+pol") -> Pur
         PurchaseControl(red_center,(rx,ry,rx+rw,ry+rh),"red"),
         confidence, "Potwierdź zakup", "Wróć"
     )
+
+
+
+def purchase_dialogs_stable(first: PurchaseDialog | None,
+                            second: PurchaseDialog | None,
+                            max_center_delta: int = 8,
+                            max_bounds_delta: int = 12) -> PurchaseDialog | None:
+    """Accept a dialog only when two consecutive captures agree closely.
+
+    This is a read-only stability gate. It does not click or imply that a
+    purchase is safe to execute; it only reduces transient OCR/color matches.
+    """
+    if first is None or second is None:
+        return None
+    if first.confidence < 0.85 or second.confidence < 0.85:
+        return None
+    if _norm(first.confirm_label) != _norm(second.confirm_label):
+        return None
+    if _norm(first.back_label) != _norm(second.back_label):
+        return None
+    if _norm(second.confirm_label) != "potwierdz zakup" or _norm(second.back_label) != "wroc":
+        return None
+    if first.confirm.color != "green" or second.confirm.color != "green":
+        return None
+    if first.back.color != "red" or second.back.color != "red":
+        return None
+
+    def close(a: PurchaseControl, b: PurchaseControl) -> bool:
+        if any(abs(x-y) > max_center_delta for x, y in zip(a.center, b.center)):
+            return False
+        return all(abs(x-y) <= max_bounds_delta for x, y in zip(a.bounds, b.bounds))
+
+    if not close(first.confirm, second.confirm) or not close(first.back, second.back):
+        return None
+    if second.confirm.center[0] >= second.back.center[0]:
+        return None
+    if abs(second.confirm.center[1] - second.back.center[1]) > max_center_delta * 2:
+        return None
+    return PurchaseDialog(second.confirm, second.back,
+                          min(first.confidence, second.confidence),
+                          second.confirm_label, second.back_label)
